@@ -8,7 +8,10 @@ import path from "path";
  * Tiny persistence layer: users, chat threads, AI-built benches, and "My checks"
  * (the memlog table: saved rules, results and facts, see memory.ts).
  *
- * Backend: Postgres when DATABASE_URL is set, otherwise JSON file storage (.data/ locally, ephemeral /tmp on Vercel).
+ * Backend: Postgres when DATABASE_URL is set. Without it, a JSON file (.data/ locally).
+ * On Vercel the only writable disk is /tmp, which is wiped on every cold start, so in production
+ * set DATABASE_URL. With DATABASE_URL set on Vercel there is no silent fallback to /tmp: a
+ * database error is thrown and logged, so saved checks are never quietly written somewhere temporary.
  */
 
 export type User = {
@@ -135,6 +138,8 @@ async function ensureSchema() {
   }
 }
 
+let warnedTmp = false;
+
 async function withBackend<T>(
   pgFn: (client: NonNullable<typeof sql>) => Promise<T>,
   fileFn: () => Promise<T>,
@@ -145,8 +150,10 @@ async function withBackend<T>(
       return await pgFn(sql);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (/fetch failed|ECONN|ENOTFOUND|database|timeout|invalid.*url|connection/i.test(msg)) {
-        console.warn("[db] Postgres unreachable, falling back to local/tmp file store:", msg);
+      // Local dev only: fall back to the file store when the database can't be reached.
+      // On Vercel that file would live in /tmp and vanish, so surface the error instead.
+      if (!process.env.VERCEL && /fetch failed|ECONN|ENOTFOUND|database|timeout|invalid.*url|connection/i.test(msg)) {
+        console.warn("[db] Postgres unreachable, falling back to the local .data/ file store:", msg);
         pgDisabled = true;
         schemaReady = null;
         return await fileFn();
@@ -154,7 +161,27 @@ async function withBackend<T>(
       throw err;
     }
   }
+  if (process.env.VERCEL && !warnedTmp) {
+    warnedTmp = true;
+    console.warn("[db] DATABASE_URL is not set: saving to /tmp, which is wiped when the server restarts. Set DATABASE_URL to keep users, chats and My checks.");
+  }
   return await fileFn();
+}
+/**
+ * Where this server saves data, for /api/health: "postgres" (reachable), "postgres-error",
+ * "file" (.data/, local dev) or "tmp" (Vercel without DATABASE_URL, wiped on restart).
+ */
+export async function storageStatus(): Promise<{ storage: "postgres" | "postgres-error" | "file" | "tmp"; persistent: boolean }> {
+  if (sql && !pgDisabled) {
+    try {
+      await ensureSchema();
+      await sql`SELECT 1`;
+      return { storage: "postgres", persistent: true };
+    } catch {
+      return { storage: "postgres-error", persistent: false };
+    }
+  }
+  return process.env.VERCEL ? { storage: "tmp", persistent: false } : { storage: "file", persistent: true };
 }
 
 function iso<T extends Record<string, unknown>>(row: T): T {

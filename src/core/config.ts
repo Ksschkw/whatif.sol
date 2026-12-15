@@ -18,6 +18,8 @@ export interface FeatureFlagMetadata {
 export interface AppConfig {
   readonly nodeEnv: string;
   readonly isServerless: boolean;
+  /** Postgres URL (Neon or any Postgres). Empty means JSON file storage. */
+  readonly databaseUrl: string;
   readonly coingeckoApiKey: string;
   readonly coingeckoTier: CoinGeckoTier;
   readonly coingeckoBaseUrl: string;
@@ -112,6 +114,7 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
   return {
     nodeEnv: (envSource.NODE_ENV ?? "development").trim(),
     isServerless: Boolean(envSource.VERCEL),
+    databaseUrl: (envSource.DATABASE_URL ?? "").trim(),
     coingeckoApiKey,
     coingeckoTier,
     coingeckoBaseUrl,

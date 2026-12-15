@@ -46,7 +46,7 @@ All calls run server-side in `src/crud/coingecko_market_crud.ts`.
 
 ## Run it
 
-Node 20.9+ and pnpm. No database needed locally (a JSON file is used; set `DATABASE_URL` for Postgres).
+Node 20.9+ and pnpm. No database needed locally (a JSON file in `.data/` is used). In production set `DATABASE_URL` to a Postgres URL (Neon works): accounts, chats, My checks, built benches and Blink receipts are stored there, and the tables are created on first use. Without it, Vercel can only write to `/tmp`, which is wiped on every restart.
 
 ```bash
 git clone https://github.com/Ksschkw/whatif.sol.git

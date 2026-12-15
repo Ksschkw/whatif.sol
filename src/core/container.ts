@@ -93,7 +93,11 @@ export function buildAppContainer(options?: {
 
   const marketCrud = new CoinGeckoMarketCrud(config, coingeckoPolicy, options?.fetchFn);
   const rpcCrud = new SolanaRpcCrud(config, solanaRpcPolicy, options?.fetchFn);
-  const snapshotCrud = new WalletSnapshotCrud(options?.snapshotBaseDir, config.isServerless);
+  const snapshotCrud = new WalletSnapshotCrud(
+    options?.snapshotBaseDir,
+    config.isServerless,
+    options?.snapshotBaseDir ? "" : config.databaseUrl,
+  );
 
   const tokenSafetyService = new TokenSafetyService(config, marketCrud, rpcCrud);
   const poolSimulationService = new PoolSimulationService(config, marketCrud);

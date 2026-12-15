@@ -508,6 +508,10 @@ export function BenchIcon({ simId, size = 28, ...props }: P & { simId: string })
       titration: Burette,
       reaction: GasSyringe,
       fizz: BalloonFlask,
+      solana_preswap: Balance,
+      solana_lp: CoinJar,
+      solana_wallet: Receipt,
+      solana_rwa: Stall,
     }[simId] ?? (simId.startsWith("c-") ? MagicFlask : Flask);
   return <Icon size={size} {...props} />;
 }

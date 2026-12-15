@@ -19,6 +19,26 @@ type MemRow = { id: string; kind: string; sim_id: string | null; text: string; s
 type Me = { user: { id: string; username: string }; memory: { mode: "shared" | "own" | "mock"; namespace: string }; model: string };
 
 const SUGGESTIONS: Record<string, string[]> = {
+  solana_preswap: [
+    "Check if JUP is safe for a $250 swap and explain what the mint and freeze authority flags mean.",
+    "What happens if I try to swap $15,000 into a memecoin with only $80,000 in pool liquidity?",
+    "Remember my safety rule: never buy a Solana token with less than $50,000 liquidity or active freeze authority.",
+  ],
+  solana_lp: [
+    "What if SOL drops 35% over 30 days — does a $1,000 Raydium LP position still beat just holding?",
+    "How much daily pool volume do I need to offset impermanent loss on a 50% move?",
+    "Test the quiet pool crash scenario and explain why fees could not save it.",
+  ],
+  solana_wallet: [
+    "What happens to my $2,500 Solana wallet if SOL drops 40% tomorrow?",
+    "How much USDC cushion should I hold so my wallet never drops below $1,800?",
+    "Explain why an 80% memecoin portfolio drops harder than SOL itself.",
+  ],
+  solana_rwa: [
+    "A merchant bills EUR 120 and my customer wants to pay with a small token ($120k pool). Does it settle cleanly in USDC?",
+    "How much tokenized stock / RWA exposure keeps a $5,000 portfolio under 20% drawdown if crypto drops 40%?",
+    "Can a $5k liquidity pool handle an NGN 150,000 merchant checkout without big slippage?",
+  ],
   truss: [
     "I'm building a popsicle-stick bridge for a school contest: max 50 sticks, wood glue only, it must span 40 cm.",
     "Which truss holds the most weight for the fewest sticks?",
@@ -183,7 +203,7 @@ export default function App() {
   const [me, setMe] = useState<Me | null>(null);
   const [threads, setThreads] = useState<ThreadRow[]>([]);
   const [active, setActive] = useState<{ id: string; messages: UIMessage[] } | null>(null);
-  const [simId, setSimId] = useState("truss");
+  const [simId, setSimId] = useState(SIMS[0].id);
   const [dials, setDials] = useState<Record<string, ParamValue>>(defaultParams(SIMS[0].params));
   const [flashKeys, setFlashKeys] = useState<string[]>([]);
   const [runSignal, setRunSignal] = useState(0);
@@ -629,6 +649,7 @@ export default function App() {
               onSimError={sim.custom ? (m) => repairSim(sim.id, m) : undefined}
               dials={dials}
               onDial={onDial}
+              onApplyLiveParams={(nextParams) => applyDials({ simId: sim.id, params: nextParams, runTest: false })}
               onReset={() => setDials(defaultParams(sim.params))}
               onPreset={applyPreset}
               flashKeys={flashKeys}
@@ -1076,11 +1097,15 @@ function Settings({
                 </button>
               </div>
               <p className="text-[11.5px] text-ink-3">
-                Icons by{" "}
+                Market &amp; onchain data{" "}
+                <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline">
+                  Powered by CoinGecko API
+                </a>
+                . Icons by{" "}
                 <a href="https://fontawesome.com" target="_blank" rel="noreferrer" className="underline">
                   Font Awesome Free
                 </a>{" "}
-                (CC BY 4.0). Built for Walrus Session 8, &ldquo;Chatbots That Remember&rdquo;.
+                (CC BY 4.0). Built on Playbook (Walrus Session 8) and extended for CoinGecko Long Tail Hackathon (Consumer Track).
               </p>
             </>
           )}

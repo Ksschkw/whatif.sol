@@ -90,10 +90,13 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       <section id="top" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-12 pb-10 grid md:grid-cols-2 gap-10 items-center">
         <div>
           <p className="fall hand text-navy text-[17px] flex items-center gap-2" style={v(0)}>
-            <Walrus size={30} className="wobble" /> a chatbot that remembers, powered by Walrus Memory
+            <Walrus size={30} className="wobble" /> Solana what-if workbench powered by{" "}
+            <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline decoration-dotted">
+              CoinGecko API
+            </a>
           </p>
           <h1 className="fall hand text-[40px] sm:text-[54px] leading-[1.05] mt-3" style={v(80)}>
-            Test your what-if ideas on a workbench that <span className="text-navy underline decoration-wavy decoration-2 underline-offset-8">remembers you</span>.
+            Test Solana swaps, LPs &amp; wallets on a workbench that <span className="text-navy underline decoration-wavy decoration-2 underline-offset-8">remembers you</span>.
           </h1>
           <p className="fall text-[17px] text-ink-2 mt-5 max-w-[34rem]" style={v(160)}>
             Tell Playbook what you&rsquo;re building. It draws it on a workbench, you turn the dials and press the big red button.
@@ -255,8 +258,11 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       <footer className="border-t border-dashed border-ink/30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] text-ink-3 items-center">
           <span className="flex items-center gap-2">
-            <Walrus size={22} /> Built for Walrus Session 8: &ldquo;Chatbots That Remember&rdquo;
+            <Walrus size={22} /> Built on Playbook (Walrus Session 8) &amp; extended for CoinGecko Long Tail Hackathon
           </span>
+          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline hover:text-ink">
+            Powered by CoinGecko API
+          </a>
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-ink">
             <Icon name="github" /> Open source
           </a>

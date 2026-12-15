@@ -167,18 +167,55 @@ async function withBackend<T>(
   }
   return await fileFn();
 }
+
+export type StorageStatus = {
+  storage: "postgres" | "postgres-error" | "file" | "tmp";
+  persistent: boolean;
+  /** "neon" when DATABASE_URL points at a Neon host, "other" for any other Postgres host. */
+  host?: "neon" | "other" | "unreadable";
+  /** Rough kind of failure when storage is postgres-error. Never the message itself. */
+  reason?: "not-neon" | "network" | "auth" | "missing-database" | "ssl" | "schema" | "permission" | "other";
+};
+
+function hostKind(url: string): "neon" | "other" | "unreadable" {
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return host.endsWith(".neon.tech") || host.endsWith(".neon.build") ? "neon" : "other";
+  } catch {
+    return "unreadable";
+  }
+}
+
+function failureKind(err: unknown): NonNullable<StorageStatus["reason"]> {
+  const e = err as { code?: unknown; message?: unknown } | null;
+  const code = typeof e?.code === "string" ? e.code : "";
+  const msg = typeof e?.message === "string" ? e.message : String(err);
+  if (code === "28P01" || code === "28000" || /password authentication|authentication failed/i.test(msg)) return "auth";
+  if (code === "3D000" || /database .* does not exist/i.test(msg)) return "missing-database";
+  if (code === "42501" || /permission denied/i.test(msg)) return "permission";
+  if (/^42/.test(code) || /column .* does not exist|relation .* does not exist|already exists/i.test(msg)) return "schema";
+  if (/ssl|tls|certificate/i.test(msg)) return "ssl";
+  if (/fetch failed|ENOTFOUND|ECONN|EAI_AGAIN|timeout|network/i.test(msg)) return "network";
+  return "other";
+}
+
 /**
- * Where this server saves data, for /api/health: "postgres" (reachable), "postgres-error",
+ * Where saved data goes right now: "postgres", "postgres-error" (DATABASE_URL set but unusable),
  * "file" (.data/, local dev) or "tmp" (Vercel without DATABASE_URL, wiped on restart).
  */
-export async function storageStatus(): Promise<{ storage: "postgres" | "postgres-error" | "file" | "tmp"; persistent: boolean }> {
-  if (sql && !pgDisabled) {
+export async function storageStatus(): Promise<StorageStatus> {
+  if (sql && !pgDisabled && DATABASE_URL) {
+    const host = hostKind(DATABASE_URL);
     try {
       await ensureSchema();
       await sql`SELECT 1`;
-      return { storage: "postgres", persistent: true };
-    } catch {
-      return { storage: "postgres-error", persistent: false };
+      return { storage: "postgres", persistent: true, host };
+    } catch (err) {
+      const kind = failureKind(err);
+      // The Neon driver talks to Neon over HTTPS, so another Postgres host can't answer it.
+      const reason = host === "other" && (kind === "network" || kind === "other") ? "not-neon" : kind;
+      console.warn("[db] Postgres check failed:", reason);
+      return { storage: "postgres-error", persistent: false, host, reason };
     }
   }
   return process.env.VERCEL ? { storage: "tmp", persistent: false } : { storage: "file", persistent: true };

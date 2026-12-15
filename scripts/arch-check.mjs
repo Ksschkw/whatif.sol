@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * Machine-enforced architecture, code hygiene, secret-scan, and banned-phrase verifier
- * implementing house-standard.md section 6, 8, 10, 16, and 19.
+ * Machine-enforced architecture, code hygiene, secret-scan, and banned-phrase verifier.
  */
 
 import fs from "node:fs";

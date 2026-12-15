@@ -47,7 +47,14 @@ next-env.d.ts
 .vercel
 .env*
 
-# local agent tooling
+# local agent tooling & private dev notes
 .claude/
 .agents/
+AGENTS.md
+CLAUDE.md
 skills-lock.json
+house-standard.md
+.architecture
+.project-init-assumptions.md
+DEMO_SCRIPT.md
+DEPLOY_VERCEL.md

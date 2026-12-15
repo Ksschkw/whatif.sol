@@ -17,6 +17,7 @@ export interface FeatureFlagMetadata {
 
 export interface AppConfig {
   readonly nodeEnv: string;
+  readonly isServerless: boolean;
   readonly coingeckoApiKey: string;
   readonly coingeckoTier: CoinGeckoTier;
   readonly coingeckoBaseUrl: string;
@@ -108,6 +109,7 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
 
   return {
     nodeEnv: (envSource.NODE_ENV ?? "development").trim(),
+    isServerless: Boolean(envSource.VERCEL),
     coingeckoApiKey,
     coingeckoTier,
     coingeckoBaseUrl,

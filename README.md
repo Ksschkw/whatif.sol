@@ -23,8 +23,8 @@ Because this repository builds on an existing project, the entire Solana Consume
 3. **Solana Actions / Blinks, Wallet Integration & Plain-English UX (`src/app/api/actions/token-check/route.ts`, `src/app/actions.json/route.ts`, `src/components/SolanaLiveBar.tsx`):**
    - Shareable Blink URLs returning live pre-swap safety verdicts and building valid unsigned Solana SPL Memo safety-attestation transactions.
    - Browser wallet connect (Phantom / Solflare), ticker search bar, live FX toggle, plus one-click sample tokens (`SOL`, `JUP`, `BONK`, `PYUSD`).
-4. **Built-in 2:45 Demo Director & Custom Editorial Artwork (`src/components/DemoDirector.tsx`, `DEMO_SCRIPT.md`, `public/brand/whatif-logo.jpg`, `public/demo/*.jpg`):**
-   - Click **"Watch 2:45 Demo"** on the landing page or app header to watch an automated, animated 9-beat walkthrough (gliding cursor, spotlight callout box, real workbench math, simulated AI chat callouts, and `H` Clean Record mode) synced to [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
+4. **Built-in 2:45 Demo Director & Custom Editorial Artwork (`src/components/DemoDirector.tsx`, `public/brand/whatif-logo.jpg`, `public/demo/*.jpg`):**
+   - Click **"Watch 2:45 Demo"** on the landing page or app header to watch an automated, animated 9-beat walkthrough (gliding cursor, spotlight callout box, real workbench math, simulated AI chat callouts, and `H` Clean Record mode).
 
 ## How CoinGecko API is used
 
@@ -165,7 +165,7 @@ Fill in `.env.local`:
 | `MEMWAL_ACCOUNT_ID`, `MEMWAL_PRIVATE_KEY` | [memory.walrus.xyz](https://memory.walrus.xyz): create an account and a delegate key |
 | `MEMWAL_SERVER_URL` | `https://relayer.memory.walrus.xyz` (mainnet) or `https://relayer-staging.memory.walrus.xyz` (testnet) |
 | `AUTH_SECRET` | any long random string: `openssl rand -hex 32` |
-| `DATABASE_URL` | optional locally. Leave it empty to use a JSON file in `.data/`. Use Neon Postgres in production |
+| `DATABASE_URL` | optional (no Postgres required; uses `.data/` locally or ephemeral `/tmp` on Vercel when unset, or Postgres if supplied) |
 
 ```bash
 pnpm dev   # http://localhost:3000
@@ -182,18 +182,15 @@ LLM_PROVIDER=openrouter         LLM_MODEL=qwen/qwen-2.5-72b-instruct   OPENROUTE
 LLM_PROVIDER=openai-compatible  LLM_MODEL=qwen2.5:14b  OPENAI_COMPATIBLE_BASE_URL=http://localhost:11434/v1   # Ollama
 ```
 
-## Deploy (Vercel + Neon)
+## Deploy (Vercel -- No Postgres Required)
 
-See [`DEPLOY_VERCEL.md`](DEPLOY_VERCEL.md) for the complete environment-variable reference, free-tier API key setup (`AUTH_SECRET`, `GROQ_API_KEY`, Neon `DATABASE_URL`, `COINGECKO_API_KEY`, `SOLANA_RPC_URL`, `MEMWAL_*`), and post-deploy verification URLs.
+WhatIf.sol deploys cleanly to Vercel with **no `vercel.json`** needed and **no Postgres database required**:
+- All Solana & CoinGecko endpoints, Blinks (`/actions.json`, `/api/actions/token-check`), Guest mode (`"Try Without Signing In"`), and the Watch 2:45 Demo Director run completely database-free.
+- If `DATABASE_URL` is omitted on Vercel, auth/threads/snapshots automatically fall back to ephemeral `/tmp` container storage rather than failing. Add Postgres later only if you need multi-user history to persist across cold starts.
 
-1. Push to GitHub (`Ksschkw/playbook`) and import the repo in Vercel.
-2. Add a Neon Postgres database from the Vercel Marketplace (it sets `DATABASE_URL`). Tables are created automatically on first request.
-3. Add `AUTH_SECRET`, `GROQ_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, and optional `COINGECKO_API_KEY` / `SOLANA_RPC_URL` / `MEMWAL_*` environment variables.
-4. Deploy.
-
-## Demo Script
-
-See [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) for the exact 2:45 voiceover script synced to the built-in **Watch 2:45 Demo** button.
+1. Push `Ksschkw/playbook` to GitHub and import the repo in Vercel.
+2. Add `AUTH_SECRET`, `GROQ_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, and optional `COINGECKO_API_KEY` / `SOLANA_RPC_URL` / `MEMWAL_*` environment variables (see `.env.example`).
+3. Deploy.
 
 ## Project layout
 

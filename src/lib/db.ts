@@ -1,6 +1,7 @@
 import "server-only";
 import { neon } from "@neondatabase/serverless";
 import { promises as fs } from "fs";
+import os from "os";
 import path from "path";
 
 /**
@@ -11,7 +12,7 @@ import path from "path";
  * The memlog table only exists so the UI can show "what got remembered, when" —
  * the MemWal SDK has no "list memories" call.
  *
- * Backend: Neon Postgres when DATABASE_URL is set, otherwise a JSON file in .data/ (local dev).
+ * Backend: Postgres when DATABASE_URL is set, otherwise JSON file storage (.data/ locally, ephemeral /tmp on Vercel).
  */
 
 export type User = {
@@ -152,7 +153,9 @@ function iso<T extends Record<string, unknown>>(row: T): T {
 // JSON file backend (local dev only — not safe for concurrent serverless use)
 // ---------------------------------------------------------------------------
 
-const FILE = path.join(process.cwd(), ".data", "db.json");
+const FILE = process.env.VERCEL
+  ? path.join(os.tmpdir(), "whatif-sol-data", "db.json")
+  : path.join(process.cwd(), ".data", "db.json");
 let fileLock: Promise<unknown> = Promise.resolve();
 
 async function readFile(): Promise<Tables> {
@@ -165,8 +168,6 @@ async function readFile(): Promise<Tables> {
 
 function withFile<R>(fn: (t: Tables) => R | Promise<R>, write = false): Promise<R> {
   const run = fileLock.then(async () => {
-    // Serverless filesystems are read-only, so the file store only works locally.
-    if (process.env.VERCEL) throw new Error("No database configured: set DATABASE_URL (e.g. add Neon in the Vercel dashboard).");
     const t = await readFile();
     const r = await fn(t);
     if (write) {

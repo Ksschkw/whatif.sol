@@ -18,8 +18,8 @@ export interface SafetyAttestationSnapshot {
 export class WalletSnapshotCrud {
   private readonly storagePaths: SnapshotStoragePaths;
 
-  constructor(baseDirectory?: string) {
-    this.storagePaths = resolveSnapshotStorage(baseDirectory);
+  constructor(baseDirectory?: string, isServerless = false) {
+    this.storagePaths = resolveSnapshotStorage(baseDirectory, isServerless);
   }
 
   /**

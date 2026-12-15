@@ -4,6 +4,7 @@
  */
 
 import { promises as fs } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 export interface SnapshotStoragePaths {
@@ -16,8 +17,12 @@ export interface SnapshotStoragePaths {
  * Takes optional base directory override (used in isolated tests).
  * Returns SnapshotStoragePaths.
  */
-export function resolveSnapshotStorage(baseDirectory: string = process.cwd()): SnapshotStoragePaths {
-  const safeBase = path.resolve(baseDirectory);
+export function resolveSnapshotStorage(
+  baseDirectory?: string,
+  isServerless = false,
+): SnapshotStoragePaths {
+  const effectiveBase = baseDirectory ?? (isServerless ? path.join(os.tmpdir(), "whatif-sol-data") : process.cwd());
+  const safeBase = path.resolve(effectiveBase);
   const dataDirectory = path.join(safeBase, ".data");
   return {
     dataDirectory,

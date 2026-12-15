@@ -15,7 +15,7 @@ Every feature listed below was added after 1 Dec as a distinct, layered extensio
 - Added structured JSON logger with key- and pattern-based secret redaction (`src/core/logging.ts`) and SSRF/base58 address validation + audit trail (`src/core/security.ts`).
 - Added outbound resilience policy (`OutboundDependencyPolicy` in `src/core/resilience.ts`) providing circuit breakers, timeouts, bulkheads, jittered retries, and typed fallbacks.
 - Added HTTP transport middleware (`src/middleware/*`) for correlation IDs, security headers, Solana Actions CORS headers, fixed-window rate limiting, and error mapping.
-- Added `scripts/arch-check.mjs`, `.dependency-cruiser.cjs`, `.architecture`, and `.project-init-assumptions.md` enforcing strict inward layer dependencies, ASCII-only hygiene, banned identifier/phrase checks, and secret scanning.
+- Added `scripts/arch-check.mjs` and `.dependency-cruiser.cjs` enforcing strict inward layer dependencies, ASCII-only hygiene, banned identifier/phrase checks, and secret scanning.
 - Updated `.env.example` with CoinGecko, Solana RPC, and feature flag variables (zero real keys committed).
 
 ### 2. CoinGecko API + Solana RPC Vertical Slices & Blinks
@@ -50,5 +50,6 @@ Every feature listed below was added after 1 Dec as a distinct, layered extensio
 - Added live CoinGecko USDC-to-fiat conversion (`GET /api/solana/fiat-rates` across `EUR`, `GBP`, `CAD`, `AUD`, `MYR`, `NGN`, `PHP`) wired into `public/sims/solana_rwa.html` (`liveFxUsdPerUnit`) and `src/components/SolanaLiveBar.tsx`.
 - Rebranded the full experience from Playbook to **WhatIf.sol** across `src/app/layout.tsx`, `src/components/Landing.tsx`, `src/components/App.tsx`, `src/components/Tour.tsx`, `src/components/Login.tsx`, and `src/lib/prompts.ts`, crediting `GunroarCannon/playbook` (`@therealgunroar`) and linking `https://github.com/Ksschkw/playbook`.
 - Generated custom hand-drawn editorial artwork (`public/brand/whatif-logo.jpg`, `public/demo/gecko-guide.jpg`, `public/demo/rug-detective.jpg`) and replaced generic landing sections with Solana Pre-Swap, LP Reality Check, Wallet Shock, Checkout Slippage, and RWA Hedge visuals.
-- Built an interactive 2:45 **Demo Director** (`src/components/DemoDirector.tsx`, `Watch 2:45 Demo` button) featuring animated cursor glide, live DOM spotlighting, pre-populated simulated AI chat callouts (works even without a live LLM key), Pause/Play/Beat-jump/Clean Record (`H`) controls, plus synced [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) and [`DEPLOY_VERCEL.md`](DEPLOY_VERCEL.md).
+- Built an interactive 2:45 **Demo Director** (`src/components/DemoDirector.tsx`, `Watch 2:45 Demo` button) featuring animated cursor glide, live DOM spotlighting, pre-populated simulated AI chat callouts (works even without a live LLM key), and Pause/Play/Beat-jump/Clean Record (`H`) controls.
+- Made Vercel serverless persistence work with zero external Postgres database (`DATABASE_URL` optional via `/tmp` fallback in `src/lib/db.ts` and `src/core/database.ts`).
 - Verified full architecture check, code hygiene, secret scan, 35 tests (including break-the-code verification), TypeScript strict check, ESLint, and Next.js production build.

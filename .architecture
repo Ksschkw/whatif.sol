@@ -1,0 +1,32 @@
+# Pinned Architecture Decisions (house-standard.md)
+# Later agents must read this file first and conform to it without re-deriving layout.
+
+architecture_version: 1
+language: typescript
+framework: nextjs-16-app-router
+package_manager: pnpm
+test_runner: node --test
+strict_uniform_casing: false
+file_casing: snake_case
+
+layers:
+  entities: src/models/entities
+  schemas: src/schemas
+  crud: src/crud
+  services: src/services
+  routers: src/routers
+  core: src/core
+  middleware: src/middleware
+
+composition_root: src/core/container.ts
+architecture_check_command: pnpm run arch:check
+
+coexisting_framework_directories:
+  - path: src/app
+    role: Next.js App Router pages and thin API route adapters importing src/routers and src/middleware
+  - path: src/components
+    role: React client UI components
+  - path: src/lib
+    role: Legacy Playbook simulation registry, Walrus Memory client, auth, and AI chat helpers (preserved intact)
+  - path: public/sims
+    role: Sandboxed HTML/canvas simulations speaking the postMessage bench protocol

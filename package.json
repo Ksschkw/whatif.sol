@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "arch:check": "node scripts/arch-check.mjs",
+    "test": "node scripts/arch-check.mjs && node --test \"tests/**/*.test.ts\""
   },
   "dependencies": {
     "@ai-sdk/groq": "^4.0.54",

@@ -122,6 +122,12 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               {cta.fullLabel} →
             </Link>
             <Link
+              href="/?demo=1"
+              className="btn-ink px-4 py-2 text-[16px] sm:text-[17px] flex items-center gap-2"
+            >
+              <Icon name="hand-pointer" className="text-navy" /> 2:30 Tour
+            </Link>
+            <Link
               href="/video"
               className="btn-ink px-4 py-2 text-[16px] sm:text-[17px] flex items-center gap-2"
             >

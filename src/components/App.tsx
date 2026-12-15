@@ -539,13 +539,21 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
           <span className="hand text-[15px] truncate">{sim.name}</span>
         </div>
         <div className="flex-1 min-w-0" />
-        <a
-          href="/video"
+        <button
+          onClick={() => setShowDemo(true)}
           className="btn-ink px-2 sm:px-2.5 py-1 text-[12px] sm:text-[12.5px] bg-note text-navy flex items-center gap-1 shrink-0"
-          title="Watch the demo video"
+          title="Play zero-click 2:30 interactive tour"
         >
           <Icon name="bolt" className="text-red" />
-          <span className="hidden sm:inline">Watch demo video</span>
+          <span className="hidden sm:inline">Play 2:30 Tour</span>
+          <span className="sm:hidden">Tour</span>
+        </button>
+        <a
+          href="/video"
+          className="hidden min-[460px]:inline-flex btn-ink px-2 sm:px-2.5 py-1 text-[12px] sm:text-[12.5px] text-ink items-center gap-1 shrink-0"
+          title="Watch the demo video"
+        >
+          <span className="hidden sm:inline">Video</span>
           <span className="sm:hidden">Video</span>
         </a>
         <button onClick={() => setTour(true)} className="hidden min-[420px]:flex w-8 h-8 items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-note shrink-0" title="How to use WhatIf.sol" aria-label="Show the walkthrough">
@@ -564,7 +572,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
           }`}
         >
           <div className="lg:hidden px-3 pt-2.5 pb-1 flex items-center justify-between border-b border-dashed border-ink/25">
-            <span className="hand text-[16px] text-navy">Sheets &amp; Memory</span>
+            <span className="hand text-[16px] text-navy">Sheets &amp; Checks</span>
             <button
               onClick={() => setDrawer(false)}
               className="w-7 h-7 flex items-center justify-center rounded border border-ink/25 hover:bg-note text-ink text-[13px] font-bold"

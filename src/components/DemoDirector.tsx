@@ -3,9 +3,18 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ParamValue } from "@/lib/sims";
 import { renderStoryScene, type StorySceneId } from "./DemoScenes";
-import { InkArt } from "./Doodles";
 
 export type DemoMode = "app" | "landing";
+
+type EditorialArtKey = "rug-detective" | "gecko-guide" | "lp-scale" | "fx-world" | "whatif-logo";
+
+const ART_PATHS: Readonly<Record<EditorialArtKey, string>> = {
+  "rug-detective": "/demo/rug-detective.jpg",
+  "gecko-guide": "/demo/gecko-guide.jpg",
+  "lp-scale": "/demo/lp-scale.jpg",
+  "fx-world": "/demo/fx-world.jpg",
+  "whatif-logo": "/brand/whatif-logo.jpg",
+};
 
 interface DemoStep {
   readonly id: string;
@@ -16,7 +25,7 @@ interface DemoStep {
   readonly durationMs: number;
   readonly kind: "story" | "spotlight";
   readonly storyScene?: StorySceneId;
-  readonly editorialImage?: "rug-detective" | "gecko-guide" | "whatif-logo";
+  readonly editorialImage?: EditorialArtKey;
   readonly targetSelector?: string;
   readonly simId?: string;
   readonly params?: Record<string, ParamValue>;
@@ -31,7 +40,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "ACT 1 · EVERYDAY GAPS",
     badge: "4 REAL SOLANA PROBLEMS",
     title: "BEYOND JUST MEME RUGS",
-    caption: "Swaps hide freeze traps, LPs lose to impermanent loss, FX fees blur, and crashes blindside wallets.",
+    caption: "Swaps hide freeze traps and falling-faster drops, LPs lose to IL, FX blurs, and wallets crash.",
     durationMs: 9000,
     kind: "story",
     storyScene: "blind_trap",
@@ -75,9 +84,9 @@ const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act2-story-engine",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "COINGECKO + AI AGENT",
-    title: "COINGECKO DATA, ZERO GUESSES",
-    caption: "Autonomous AI tools pull live CoinGecko pools and Solana RPC into deterministic browser math.",
+    badge: "COINGECKO + PRICE MOTION",
+    title: "COINGECKO DATA + SPEED MATH",
+    caption: "Live CoinGecko Demo API feeds pool depth, 48h price velocity, and Solana RPC into sandboxed math.",
     durationMs: 9000,
     kind: "story",
     storyScene: "coingecko_engine",
@@ -87,9 +96,9 @@ const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act2-spot-safe-jup",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "SAFE TO SWAP",
-    title: "SEARCH BY NAME OR CLICK JUP",
-    caption: "Jupiter passes with $450k depth and revoked mint/freeze authority.",
+    badge: "SAFE + PRICE MOTION",
+    title: "BROWSE, SEARCH OR CLICK JUP",
+    caption: "Jupiter passes with $450k depth, revoked mint/freeze, and live CoinGecko velocity badges.",
     durationMs: 10000,
     kind: "spotlight",
     targetSelector: '[data-demo="sample-jup"]',
@@ -113,9 +122,9 @@ const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act2-spot-agent",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "AI AGENT AUTOPILOT",
+    badge: "LIVE-TOKEN AI AGENT",
     title: "ASK IN PLAIN ENGLISH",
-    caption: "The agent calls live CoinGecko + Solana RPC tools, sets dials, runs math & saves limits.",
+    caption: "The agent knows your live loaded token, runs CoinGecko + Solana RPC tools, and saves rules.",
     durationMs: 10000,
     kind: "spotlight",
     targetSelector: '[data-tour="chat"]',
@@ -129,9 +138,9 @@ const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act2-spot-blink",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "SOLANA ACTION BLINK",
+    badge: "SOLANA BLINK + GRAPH",
     title: "SHARE & SIGN ONCHAIN RECEIPTS",
-    caption: "Copy /api/actions/token-check so anyone can verify and sign.",
+    caption: "Flip between Picture and Graph anytime, or copy /api/actions/token-check for a Solana Blink.",
     durationMs: 9000,
     kind: "spotlight",
     targetSelector: '[data-demo="copy-blink-btn"]',
@@ -143,10 +152,11 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "ACT 2 · WHATIF.SOL",
     badge: "COINGECKO 30D OHLCV",
     title: "DOES LPING BEAT JUST HOLDING?",
-    caption: "Live pool TVL, 24h volume, and 30d volatility race fees vs IL.",
+    caption: "Live pool TVL, 24h volume, and 30d volatility weigh fees against impermanent loss.",
     durationMs: 8000,
     kind: "story",
     storyScene: "lp_race",
+    editorialImage: "lp-scale",
     simId: "solana_lp",
   },
   {
@@ -154,7 +164,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "ACT 2 · WHATIF.SOL",
     badge: "+$127 NET AHEAD",
     title: "SOL DROPS -35% OVER 30 DAYS",
-    caption: "Projected +$150 trading fees beat -2.26% impermanent loss here.",
+    caption: "Projected +$150 trading fees beat -2.26% impermanent loss in Picture or Graph mode.",
     durationMs: 12000,
     kind: "spotlight",
     targetSelector: '[data-tour="bench"]',
@@ -179,10 +189,11 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "ACT 2 · WHATIF.SOL",
     badge: "PAY ANY TOKEN + RWAS",
     title: "EVERYDAY FX & RWA HEDGES",
-    caption: "Quote EUR, NGN, or GBP checkout with live CoinGecko FX and RWAs.",
+    caption: "Quote EUR, NGN, or GBP checkout with live CoinGecko FX and tokenized RWAs.",
     durationMs: 8000,
     kind: "story",
     storyScene: "pay_rwa_hedge",
+    editorialImage: "fx-world",
     simId: "solana_rwa",
   },
   {
@@ -190,7 +201,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "ACT 2 · WHATIF.SOL",
     badge: "LIVE COINGECKO FX",
     title: "EUR 120 CHECKOUT -> USDC",
-    caption: "Verifies token pool liquidity and converts live via /simple/price.",
+    caption: "Verifies token pool liquidity and converts live via /simple/price and /rwas/markets.",
     durationMs: 12000,
     kind: "spotlight",
     targetSelector: '[data-demo="live-rwa-btn"]',
@@ -209,9 +220,9 @@ const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act2-story-my-checks",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "PHANTOM + MY CHECKS",
+    badge: "MULTI-WALLET + MY CHECKS",
     title: "RULES THAT FOLLOW EVERYWHERE",
-    caption: "Connect your wallet; your safety rules are saved with your account.",
+    caption: "Read-only Phantom/Solflare connect; personal rules save cleanly in My checks.",
     durationMs: 8000,
     kind: "story",
     storyScene: "my_checks",
@@ -223,7 +234,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "ACT 2 · WHATIF.SOL",
     badge: "WALLET STRESS TEST",
     title: "STRESS-TEST REAL HOLDINGS",
-    caption: "See if your portfolio stays above your comfort floor in a crash.",
+    caption: "Discover any Solana wallet extension, load balances, and test against your floor.",
     durationMs: 12000,
     kind: "spotlight",
     targetSelector: '[data-tour="bench"]',
@@ -242,12 +253,12 @@ const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act2-spot-memory",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "MY CHECKS",
-    title: "SET A RULE ONCE",
-    caption: "Saves your $50k liquidity rule and uses it on every check.",
+    badge: "TYPE DIALS + MY CHECKS",
+    title: "TYPE EXACT VALUES · SAVE RULES",
+    caption: "Click any dial to type exact numbers, and save rules like min $50k depth under My checks.",
     durationMs: 11000,
     kind: "spotlight",
-    targetSelector: '[data-tour="ledger"]',
+    targetSelector: '[data-tour="ledger"], [data-tour="controls"]',
     mobileTab: "bench",
     chatCallout: {
       ask: "Remember: never buy pools below $50k depth.",
@@ -259,7 +270,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "EVERYDAY SOLANA SAFETY",
     badge: "TRY IT LIVE",
     title: "WHATIF.SOL",
-    caption: "Try live token search, AI agent checks, Blinks, LPs and My checks.",
+    caption: "Four Solana checks, CoinGecko velocity & FX, Blinks, AI tools & My checks — try it free.",
     durationMs: 15000,
     kind: "story",
     storyScene: "closing",
@@ -575,8 +586,13 @@ export default function DemoDirector({
                 <p className="text-[13.5px] sm:text-[15.5px] text-ink-2 mt-1 leading-snug">{currentStep.caption}</p>
               </div>
               {currentStep.editorialImage && (
-                <span className="sheet w-16 h-16 sm:w-20 sm:h-20 p-1 rounded-[4px] border-[1.5px] border-ink/50 shrink-0 shadow-[2px_2px_0_var(--shadow)] rotate-[1.2deg]">
-                  <InkArt name={currentStep.editorialImage} label={currentStep.title} className="w-full h-full text-navy" />
+                <span className="sheet w-16 h-16 sm:w-20 sm:h-20 p-1 rounded-[4px] border-[1.5px] border-ink/50 shrink-0 shadow-[2px_2px_0_var(--shadow)] rotate-[1.2deg] bg-paper overflow-hidden">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={ART_PATHS[currentStep.editorialImage]}
+                    alt={currentStep.title}
+                    className="w-full h-full object-cover rounded-[2px]"
+                  />
                 </span>
               )}
             </div>

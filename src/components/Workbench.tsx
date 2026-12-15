@@ -182,23 +182,23 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
       {/* tactile control deck */}
       <div data-tour="controls" className="shrink-0 mx-2 sm:mx-3 mb-2 sm:mb-3 sheet ink-box flex max-h-[42%] sm:max-h-[46%] min-h-[210px] sm:min-h-[230px]">
         <div className="flex-1 min-w-0 overflow-y-auto px-3 pt-2 pb-3">
-          <div className="flex items-center justify-between mb-1">
-            <span className="hand text-[15px]">Control panel</span>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1">
+            <span className="hand text-[15px] shrink-0">Control panel</span>
             {views && (
-              <div className="ml-auto mr-3 flex items-center rounded-full border-[1.25px] border-ink/45 overflow-hidden text-[12.5px]" role="group" aria-label="How to show the bench">
+              <div className="sm:ml-auto sm:mr-3 flex items-center rounded-full border-[1.25px] border-ink/45 overflow-hidden text-[12px] sm:text-[12.5px] shrink-0" role="group" aria-label="How to show the bench">
                 {views.map((v) => (
                   <button
                     key={v}
                     onClick={() => pickView(v)}
                     aria-pressed={view === v}
-                    className={`px-2.5 py-[2px] transition-colors ${view === v ? "bg-navy text-sheet" : "text-ink-2 hover:bg-note hover:text-ink"}`}
+                    className={`px-2 sm:px-2.5 py-[2px] transition-colors whitespace-nowrap ${view === v ? "bg-navy text-sheet" : "text-ink-2 hover:bg-note hover:text-ink"}`}
                   >
                     {v === "scene" ? "Picture" : "Graph"}
                   </button>
                 ))}
               </div>
             )}
-            <button onClick={onReset} className="hand text-[13px] text-ink-3 hover:text-ink underline decoration-dotted">
+            <button onClick={onReset} className="hand text-[13px] text-ink-3 hover:text-ink underline decoration-dotted shrink-0">
               reset to defaults
             </button>
           </div>

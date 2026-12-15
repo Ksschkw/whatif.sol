@@ -494,9 +494,17 @@
   // ---------- protocol ----------
   function post(msg) { window.parent.postMessage(msg, "*"); }
 
+  // The host says HELLO once the frame has loaded. A sim that already started answers SIM_READY again,
+  // in case its first SIM_READY went out before the host was listening.
+  let started = false;
+  window.addEventListener("message", (e) => {
+    if (started && e.data && e.data.type === "HELLO") post({ type: "SIM_READY" });
+  });
+
   window.Bench = {
     D,
     init(opts) {
+      started = true;
       let params = { ...(opts.params || {}) };
       window.addEventListener("message", (e) => {
         const m = e.data || {};
@@ -515,8 +523,9 @@
         requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);
-      opts.onParams && opts.onParams(params);
       post({ type: "SIM_READY" });
+      try { opts.onParams && opts.onParams(params); }
+      catch (err) { post({ type: "SIM_ERROR", message: String(err && err.message || err) }); }
     },
     metrics(payload) { post({ type: "SIM_METRICS", payload }); },
     result(payload) { post({ type: "SIM_RESULT", payload }); },

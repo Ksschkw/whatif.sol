@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { HostToSim, SimMetrics, SimResult, SimToHost } from "@/lib/protocol";
 import { defaultParams, type ParamValue, type SimDef, type SimPreset } from "@/lib/sims";
 import { Control, RunButton, StressGauge } from "./Controls";
@@ -59,8 +59,9 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
 
   const post = (msg: HostToSim) => frame.current?.contentWindow?.postMessage(msg, "*");
 
-  // Messages from the sandboxed sim
-  useEffect(() => {
+  // Messages from the sandboxed sim. A layout effect, so the listener is in place before the frame's
+  // scripts can post anything (an AI-built sim loads from srcDoc and can say SIM_READY within milliseconds).
+  useLayoutEffect(() => {
     function onMsg(e: MessageEvent) {
       if (e.source !== frame.current?.contentWindow) return;
       const m = e.data as SimToHost;
@@ -139,6 +140,7 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
           src={srcDoc ? undefined : `${sim.src}?theme=${theme}`}
           srcDoc={srcDoc}
           sandbox="allow-scripts"
+          onLoad={() => post({ type: "HELLO" })}
           className="absolute inset-0 w-full h-full"
         />
         {!ready && !simError && (

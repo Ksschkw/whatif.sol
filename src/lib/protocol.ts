@@ -8,7 +8,9 @@ export type HostToSim =
   | { type: "UPDATE_PARAMS"; params: Record<string, ParamValue> }
   | { type: "RUN_TEST" }
   | { type: "RESET" }
-  | { type: "SET_THEME"; theme: "light" | "dark" };
+  | { type: "SET_THEME"; theme: "light" | "dark" }
+  /** Sent when the frame finishes loading: a sim that already started answers SIM_READY again. */
+  | { type: "HELLO" };
 
 export type SimMetrics = {
   /** 0..1 healthy, >1 over limit */

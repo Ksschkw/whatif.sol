@@ -216,9 +216,10 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams, onLiveCon
   const connectWallet = async () => {
     setErrorNote(null);
     if (connecting) return;
-    // Wallets can announce themselves a moment after the page loads, so give them a short beat.
+    // Call the wallet straight from the click (no waiting first), so the browser lets its popup open.
     let options = listWallets();
     if (!options.length) {
+      // Some wallets announce themselves a moment after the page loads.
       await new Promise((r) => setTimeout(r, 400));
       options = listWallets();
     }

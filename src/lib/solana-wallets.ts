@@ -161,18 +161,12 @@ function legacyOption(name: string, p: LegacyProvider): WalletOption {
   };
 }
 
-/** Every Solana wallet this browser offers, newest standard first, without duplicates. */
+/** Every Solana wallet this browser offers, without duplicates. A wallet's own window object (window.phantom.solana and the like) comes first, because that is the path that reliably opens its popup. */
 export function listWallets(): WalletOption[] {
   if (typeof window === "undefined") return [];
   startWalletDiscovery();
   const options: WalletOption[] = [];
   const seen = new Set<string>();
-  for (const w of registered.filter(isSolanaStandard)) {
-    const key = w.name.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    options.push(standardOption(w));
-  }
   const win = window as unknown as {
     phantom?: { solana?: LegacyProvider };
     solflare?: LegacyProvider;
@@ -196,6 +190,13 @@ export function listWallets(): WalletOption[] {
     seen.add(key);
     options.push(legacyOption(name, provider));
   }
+  // Wallets that only speak the Wallet Standard come after, so Phantom keeps the direct path that opens its popup.
+  for (const w of registered.filter(isSolanaStandard)) {
+    const key = w.name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    options.push(standardOption(w));
+  }
   return options;
 }
 
@@ -208,6 +209,9 @@ export function walletErrorText(error: unknown, walletName: string): string {
   }
   if (e?.code === -32002 || /already pending|pending request/i.test(msg)) {
     return `${walletName} already has a connection request open. Open the wallet extension, answer it, and try again.`;
+  }
+  if (/disconnected port|service worker|receiving end does not exist|extension context invalidated/i.test(msg)) {
+    return `${walletName} lost touch with its own extension. Reload this page, or turn the extension off and on, then press Connect Wallet again.`;
   }
   if (/lock/i.test(msg)) return `${walletName} is locked. Unlock it and press Connect Wallet again.`;
   if (msg && msg.length < 220) return msg.endsWith(".") ? msg : `${msg}.`;

@@ -1,0 +1,49 @@
+# Hackathon Changelog (Built from 1 Dec Onwards)
+
+**Project:** Playbook (Solana Consumer Edition)
+**Track:** Consumer Apps (CoinGecko Long Tail Hackathon)
+**Base Repository:** Forked from `GunroarCannon/playbook` (Walrus Session 8 winner)
+
+Every feature listed below was added after 1 Dec as a distinct, layered extension for the CoinGecko Long Tail Hackathon.
+
+## Commit Log Summary
+
+### 1. Core Resilience, Security, Middleware, and Automated Checks
+- Added centralized configuration and typed environment feature flags (`FEATURE_SOLANA_LIVE_ENRICHMENT`, `FEATURE_SOLANA_BLINKS`, `FEATURE_RWA_HEDGING`) in `src/core/config.ts`.
+- Added structured domain error hierarchy (`ValidationError`, `NotFoundError`, `RateLimitExceededError`, `OutboundUnavailableError`) separating internal diagnostics from non-revealing user responses via correlation IDs in `src/core/errors.ts`.
+- Added structured JSON logger with key- and pattern-based secret redaction (`src/core/logging.ts`) and SSRF/base58 address validation + audit trail (`src/core/security.ts`).
+- Added outbound resilience policy (`OutboundDependencyPolicy` in `src/core/resilience.ts`) providing circuit breakers, timeouts, bulkheads, jittered retries, and typed fallbacks.
+- Added HTTP transport middleware (`src/middleware/*`) for correlation IDs, security headers, Solana Actions CORS headers, fixed-window rate limiting, and error mapping.
+- Added `scripts/arch-check.mjs`, `.dependency-cruiser.cjs`, `.architecture`, and `.project-init-assumptions.md` enforcing strict inward layer dependencies, ASCII-only hygiene, banned identifier/phrase checks, and secret scanning.
+- Updated `.env.example` with CoinGecko, Solana RPC, and feature flag variables (zero real keys committed).
+
+### 2. CoinGecko API + Solana RPC Vertical Slices & Blinks
+- Added domain models and deterministic invariants (`src/models/entities/*`) for pre-swap safety checks, 50/50 LP impermanent loss vs. fees, wallet allocation digests, and Solana Action Blinks.
+- Added strict Zod boundary schemas (`src/schemas/*`) with explicit bounds, unknown-key rejection, and worst-case input handling.
+- Added `src/crud/coingecko_market_crud.ts` implementing CoinGecko Pro/Analyst endpoints (`/onchain/networks/solana/tokens/{address}`, `/info`, `/top_holders`, `/pools`, `/ohlcv/day`, `/onchain/wallets/{address}/balances`, `/pnl`, `/rwas/markets`, `/simple/price`, `/simple/token_price/solana`) with Demo tier and public GeckoTerminal fallback.
+- Added `src/crud/solana_rpc_crud.ts` for direct Solana JSON-RPC (`getAccountInfo` for mint/freeze authorities, `getTokenLargestAccounts`, `getBalance`, `getParsedTokenAccountsByOwner` for SPL & Token-2022, and `getLatestBlockhash`).
+- Added `src/crud/wallet_snapshot_crud.ts` for idempotent safety attestation persistence.
+- Added services (`src/services/*`), transport routers (`src/routers/*`), composition root (`src/core/container.ts`), and Next.js API adapters:
+  - `/api/solana/token-check`
+  - `/api/solana/pool-check`
+  - `/api/solana/wallet-digest`
+  - `/api/solana/rwa-markets`
+  - `/api/actions/token-check` and `/actions.json` (Solana Actions / Blinks building unsigned SPL Memo transactions).
+- Added 31 unit and router integration tests across `tests/` mirroring `src/`.
+
+### 3. Four Consumer Solana Workbenches & Domain Prompts
+- Added four deterministic HTML5 canvas simulations in `public/sims/`:
+  - `public/sims/solana_preswap.html` (Pre-Swap Safety Check)
+  - `public/sims/solana_lp.html` (LP vs. Just Holding)
+  - `public/sims/solana_wallet.html` (Wallet Crash & Digest)
+  - `public/sims/solana_rwa.html` (Pay Any Token & RWAs)
+- Added the `Solana & Long Tail` shelf as the default hero category in `src/lib/sims.ts`.
+- Added Solana/DeFi constants card to `src/lib/sim-domains.ts` and plain-language Solana guidance to `src/lib/prompts.ts`.
+
+### 4. Consumer Solana Frontend, Wallet Connect & CoinGecko Attribution
+- Created `src/components/SolanaLiveBar.tsx` with Phantom/Solflare browser wallet connect, one-click sample tokens (`SOL`, `JUP`, `BONK`, `PYUSD`), live CoinGecko + Solana RPC dial auto-fill, Blink URL copy, and `Powered by CoinGecko API` attribution.
+- Integrated `SolanaLiveBar` into `src/components/Workbench.tsx`, added Solana bench icons in `src/components/Doodles.tsx`, set `solana_preswap` as default bench + added Solana starter prompts in `src/components/App.tsx`, and added CoinGecko attribution to `src/components/Landing.tsx` and About settings.
+
+### 5. Verification & Hackathon Documentation
+- Verified architecture check, code hygiene, secret scan, 31 tests (including break-the-code verification), TypeScript strict check, ESLint, and Next.js production build.
+- Updated `README.md` with setup steps, `How CoinGecko API is used`, `How Solana is used`, and `What was built from 1 Dec onwards`.

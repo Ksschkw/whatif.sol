@@ -1,4 +1,48 @@
-# Playbook: a what-if workbench that remembers you
+# Playbook (Solana Consumer Edition): a what-if workbench powered by CoinGecko API
+
+**Track:** CoinGecko Long Tail Hackathon -- Consumer Apps
+**Base Project:** Built on [Playbook](https://playbook-nu-six.vercel.app) (Walrus Session 8), extended from 1 Dec onwards with live Solana onchain inspection, CoinGecko API market feeds, Solana wallet connect, and Solana Actions (Blinks).
+**Data Attribution:** Powered by [CoinGecko API](https://www.coingecko.com/en/api).
+
+Playbook turns complex financial and onchain checks into a plain-English, hand-drawn workbench. Paste a Solana token address, connect your wallet, or ask a what-if question in everyday words; Playbook pulls live CoinGecko and Solana RPC figures, snaps the dials, runs a deterministic sandboxed simulation, and gives a clear answer without jargon or ten-tab dashboards.
+
+## What was built from 1 Dec onwards (CoinGecko Long Tail Hackathon)
+
+Because this repository builds on an existing project, the entire Solana Consumer feature set below was built as a separate layered addition from 1 Dec onwards:
+
+1. **Four Consumer Solana Workbenches (`public/sims/solana_*.html`, `src/lib/sims.ts`):**
+   - **Pre-Swap Safety Check (`solana_preswap`):** Tests swap slippage against real pool depth, top-10 holder concentration, 24h sell pressure, pool age, and SPL mint/freeze authorities before you swap.
+   - **LP vs. Just Holding (`solana_lp`):** Compares 50/50 Raydium/Orca fee yield against impermanent loss using live pool TVL, 24h volume, and 30-day OHLCV volatility.
+   - **Wallet Crash & Digest (`solana_wallet`):** Connects a Solana wallet (Phantom / Solflare) or pasted address to inspect stablecoin, SOL, and long-tail exposure under market shocks.
+   - **Pay Any Token & RWAs (`solana_rwa`):** Checks fiat-denominated merchant checkout (`EUR`, `GBP`, `CAD`, `AUD`, `MYR`, `NGN`, `PHP`) settled in USDC and compares tokenized stocks/RWAs against crypto drawdowns.
+2. **CoinGecko + Solana RPC Backend Architecture (`src/models/entities/`, `src/schemas/`, `src/crud/`, `src/services/`, `src/routers/`, `src/core/`, `src/middleware/`):**
+   - Strict five-layer architecture with circuit breakers, timeouts, bounded retries with jitter, bulkheads, structured log redaction, correlation IDs, and rate limiting.
+   - `GET /api/solana/token-check`, `GET /api/solana/pool-check`, `GET /api/solana/wallet-digest`, `GET /api/solana/rwa-markets`.
+3. **Solana Actions / Blinks & Wallet Integration (`src/app/api/actions/token-check/route.ts`, `src/app/actions.json/route.ts`, `src/components/SolanaLiveBar.tsx`):**
+   - Shareable Blink URLs returning live pre-swap safety verdicts and building valid unsigned Solana SPL Memo safety-attestation transactions.
+   - Browser wallet connect (Phantom / Solflare) plus one-click sample tokens (`SOL`, `JUP`, `BONK`, `PYUSD`).
+
+## How CoinGecko API is used
+
+- **Endpoints (`src/crud/coingecko_market_crud.ts`):**
+  - `GET /onchain/networks/solana/tokens/{address}?include=top_pools&include_composition=true` for price, FDV, liquidity reserves, and top pool composition.
+  - `GET /onchain/networks/solana/tokens/{address}/info` for GT Score and Solana holder distribution (`top_10`).
+  - `GET /onchain/networks/solana/tokens/{address}/top_holders` (Pro/Analyst tier) for top holder concentration.
+  - `GET /onchain/networks/solana/tokens/{address}/pools` and `GET /onchain/networks/solana/pools/{pool_address}/ohlcv/day` for 24h buy/sell pressure, volume, TVL, and 30-day historical closes.
+  - `GET /onchain/wallets/{address}/balances` and `GET /onchain/wallets/{address}/pnl` (Pro/Analyst tier), plus `GET /simple/price` and `GET /simple/token_price/solana` for wallet valuation.
+  - `GET /rwas/markets` for tokenized stock, ETF, and commodity comparison feeds.
+- **Tier & Graceful Fallback:** Configured for CoinGecko Pro/Analyst (`https://pro-api.coingecko.com/api/v3` with `x-cg-pro-api-key`) via `COINGECKO_API_KEY`, supporting Demo (`x-cg-demo-api-key`) via `COINGECKO_API_TIER=demo`, and falling back cleanly to public GeckoTerminal (`https://api.geckoterminal.com/api/v2`) and keyless CoinGecko `/simple/price` when no key is set.
+- **Attribution:** `Powered by CoinGecko API` is displayed on the live Solana workbench bar, landing page, and About settings with a link to CoinGecko API.
+
+## How Solana is used
+
+- **Solana JSON-RPC (`src/crud/solana_rpc_crud.ts`):** Direct calls to `getAccountInfo` (`jsonParsed`) for SPL mint authority and freeze authority verification, `getTokenLargestAccounts` for onchain top-10 holder concentration, `getBalance` + `getParsedTokenAccountsByOwner` (SPL Token + Token-2022) for wallet holdings, and `getLatestBlockhash` for transaction construction.
+- **Wallet Connect (`src/components/SolanaLiveBar.tsx`):** Connects Phantom or Solflare browser wallets to auto-load holdings into the Wallet Crash & Digest bench.
+- **Solana Actions / Blinks (`src/app/actions.json/route.ts`, `src/app/api/actions/token-check/route.ts`):** Exposes discovery rules and `GET`/`POST` Action endpoints that construct unsigned Solana SPL Memo safety-attestation transactions (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`).
+
+---
+
+## Original Playbook: a what-if workbench that remembers you
 
 **Live:** https://playbook-nu-six.vercel.app (pick any username + passcode; no email)
 
@@ -110,6 +154,8 @@ Fill in `.env.local`:
 
 | Variable | Where to get it |
 |---|---|
+| `COINGECKO_API_KEY` | optional for public fallback; insert your CoinGecko Pro/Analyst or Demo API key (`COINGECKO_API_TIER=pro` or `demo`) |
+| `SOLANA_RPC_URL` | Solana JSON-RPC endpoint (defaults to `https://api.mainnet-beta.solana.com`) |
 | `GROQ_API_KEY` | [console.groq.com](https://console.groq.com/keys). The free tier works for trying it alone, but one key is shared by everyone using the app (about 8k tokens and 1k output tokens per minute). Use the Dev tier for real users |
 | `MEMWAL_ACCOUNT_ID`, `MEMWAL_PRIVATE_KEY` | [memory.walrus.xyz](https://memory.walrus.xyz): create an account and a delegate key |
 | `MEMWAL_SERVER_URL` | `https://relayer.memory.walrus.xyz` (mainnet) or `https://relayer-staging.memory.walrus.xyz` (testnet) |
@@ -118,6 +164,7 @@ Fill in `.env.local`:
 
 ```bash
 pnpm dev   # http://localhost:3000
+pnpm test  # architecture check, code hygiene, secret scan, and unit/router tests
 ```
 
 Without MemWal keys, the app falls back to the SDK's in-memory `MemWalMock`, labelled "local mock" in the sidebar, so you can try the UI first.

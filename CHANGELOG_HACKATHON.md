@@ -1,8 +1,9 @@
 # Hackathon Changelog (Built from 1 Dec Onwards)
 
-**Project:** Playbook (Solana Consumer Edition)
+**Project:** WhatIf.sol
 **Track:** Consumer Apps (CoinGecko Long Tail Hackathon)
-**Base Repository:** Forked from `GunroarCannon/playbook` (Walrus Session 8 winner)
+**Repository:** `https://github.com/Ksschkw/playbook`
+**Base Repository:** Forked from `GunroarCannon/playbook` by `@therealgunroar` (Walrus Session 8 winner)
 
 Every feature listed below was added after 1 Dec as a distinct, layered extension for the CoinGecko Long Tail Hackathon.
 
@@ -29,7 +30,7 @@ Every feature listed below was added after 1 Dec as a distinct, layered extensio
   - `/api/solana/wallet-digest`
   - `/api/solana/rwa-markets`
   - `/api/actions/token-check` and `/actions.json` (Solana Actions / Blinks building unsigned SPL Memo transactions).
-- Added 31 unit and router integration tests across `tests/` mirroring `src/`.
+- Added 35 unit and router contract tests across `tests/` mirroring `src/`.
 
 ### 3. Four Consumer Solana Workbenches & Domain Prompts
 - Added four deterministic HTML5 canvas simulations in `public/sims/`:
@@ -44,6 +45,10 @@ Every feature listed below was added after 1 Dec as a distinct, layered extensio
 - Created `src/components/SolanaLiveBar.tsx` with Phantom/Solflare browser wallet connect, one-click sample tokens (`SOL`, `JUP`, `BONK`, `PYUSD`), live CoinGecko + Solana RPC dial auto-fill, Blink URL copy, and `Powered by CoinGecko API` attribution.
 - Integrated `SolanaLiveBar` into `src/components/Workbench.tsx`, added Solana bench icons in `src/components/Doodles.tsx`, set `solana_preswap` as default bench + added Solana starter prompts in `src/components/App.tsx`, and added CoinGecko attribution to `src/components/Landing.tsx` and About settings.
 
-### 5. Verification & Hackathon Documentation
-- Verified architecture check, code hygiene, secret scan, 31 tests (including break-the-code verification), TypeScript strict check, ESLint, and Next.js production build.
-- Updated `README.md` with setup steps, `How CoinGecko API is used`, `How Solana is used`, and `What was built from 1 Dec onwards`.
+### 5. WhatIf.sol Rebrand, Plain-English UX, Live CoinGecko FX & 2:45 Demo Director
+- Added plain-English token name & ticker search (`GET /api/solana/token-search` via CoinGecko `/onchain/search/pools` with GeckoTerminal fallback) so everyday users can type `"bonk"` or `"jup"` instead of hunting contract addresses.
+- Added live CoinGecko USDC-to-fiat conversion (`GET /api/solana/fiat-rates` across `EUR`, `GBP`, `CAD`, `AUD`, `MYR`, `NGN`, `PHP`) wired into `public/sims/solana_rwa.html` (`liveFxUsdPerUnit`) and `src/components/SolanaLiveBar.tsx`.
+- Rebranded the full experience from Playbook to **WhatIf.sol** across `src/app/layout.tsx`, `src/components/Landing.tsx`, `src/components/App.tsx`, `src/components/Tour.tsx`, `src/components/Login.tsx`, and `src/lib/prompts.ts`, crediting `GunroarCannon/playbook` (`@therealgunroar`) and linking `https://github.com/Ksschkw/playbook`.
+- Generated custom hand-drawn editorial artwork (`public/brand/whatif-logo.jpg`, `public/demo/gecko-guide.jpg`, `public/demo/rug-detective.jpg`) and replaced generic landing sections with Solana Pre-Swap, LP Reality Check, Wallet Shock, Checkout Slippage, and RWA Hedge visuals.
+- Built an interactive 2:45 **Demo Director** (`src/components/DemoDirector.tsx`, `Watch 2:45 Demo` button) featuring animated cursor glide, live DOM spotlighting, pre-populated simulated AI chat callouts (works even without a live LLM key), Pause/Play/Beat-jump/Clean Record (`H`) controls, plus synced [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) and [`DEPLOY_VERCEL.md`](DEPLOY_VERCEL.md).
+- Verified full architecture check, code hygiene, secret scan, 35 tests (including break-the-code verification), TypeScript strict check, ESLint, and Next.js production build.

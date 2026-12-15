@@ -1,10 +1,11 @@
-# Playbook (Solana Consumer Edition): a what-if workbench powered by CoinGecko API
+# WhatIf.sol -- a what-if Solana workbench powered by CoinGecko API
 
 **Track:** CoinGecko Long Tail Hackathon -- Consumer Apps
-**Base Project:** Built on [Playbook](https://playbook-nu-six.vercel.app) (Walrus Session 8), extended from 1 Dec onwards with live Solana onchain inspection, CoinGecko API market feeds, Solana wallet connect, and Solana Actions (Blinks).
+**Repository:** [https://github.com/Ksschkw/playbook](https://github.com/Ksschkw/playbook)
+**Base Project:** Built on [Playbook](https://github.com/GunroarCannon/playbook) by [@therealgunroar](https://github.com/GunroarCannon) (Walrus Session 8 winner), rebranded and extended from 1 Dec onwards with live Solana onchain inspection, CoinGecko API market & FX feeds, plain-English token search, wallet connect, Solana Actions (Blinks), custom editorial artwork, and an interactive `2:45` Demo Director.
 **Data Attribution:** Powered by [CoinGecko API](https://www.coingecko.com/en/api).
 
-Playbook turns complex financial and onchain checks into a plain-English, hand-drawn workbench. Paste a Solana token address, connect your wallet, or ask a what-if question in everyday words; Playbook pulls live CoinGecko and Solana RPC figures, snaps the dials, runs a deterministic sandboxed simulation, and gives a clear answer without jargon or ten-tab dashboards.
+WhatIf.sol turns complex financial and onchain checks into a plain-English, hand-drawn workbench. Search any token by name ("bonk", "jup") or mint address, connect your Phantom/Solflare wallet, or ask a what-if question in everyday words; WhatIf.sol pulls live CoinGecko and Solana RPC figures, snaps the dials, runs a deterministic sandboxed simulation, and gives a clear answer without jargon or ten-tab dashboards.
 
 ## What was built from 1 Dec onwards (CoinGecko Long Tail Hackathon)
 
@@ -14,25 +15,29 @@ Because this repository builds on an existing project, the entire Solana Consume
    - **Pre-Swap Safety Check (`solana_preswap`):** Tests swap slippage against real pool depth, top-10 holder concentration, 24h sell pressure, pool age, and SPL mint/freeze authorities before you swap.
    - **LP vs. Just Holding (`solana_lp`):** Compares 50/50 Raydium/Orca fee yield against impermanent loss using live pool TVL, 24h volume, and 30-day OHLCV volatility.
    - **Wallet Crash & Digest (`solana_wallet`):** Connects a Solana wallet (Phantom / Solflare) or pasted address to inspect stablecoin, SOL, and long-tail exposure under market shocks.
-   - **Pay Any Token & RWAs (`solana_rwa`):** Checks fiat-denominated merchant checkout (`EUR`, `GBP`, `CAD`, `AUD`, `MYR`, `NGN`, `PHP`) settled in USDC and compares tokenized stocks/RWAs against crypto drawdowns.
+   - **Pay Any Token & RWAs (`solana_rwa`):** Checks fiat-denominated merchant checkout (`EUR`, `GBP`, `CAD`, `AUD`, `MYR`, `NGN`, `PHP`) using live CoinGecko USDC FX rates (`liveFxUsdPerUnit`) settled in USDC, and compares tokenized stocks/RWAs against crypto drawdowns.
 2. **CoinGecko + Solana RPC Backend Architecture (`src/models/entities/`, `src/schemas/`, `src/crud/`, `src/services/`, `src/routers/`, `src/core/`, `src/middleware/`):**
    - Strict five-layer architecture with circuit breakers, timeouts, bounded retries with jitter, bulkheads, structured log redaction, correlation IDs, and rate limiting.
-   - `GET /api/solana/token-check`, `GET /api/solana/pool-check`, `GET /api/solana/wallet-digest`, `GET /api/solana/rwa-markets`.
-3. **Solana Actions / Blinks & Wallet Integration (`src/app/api/actions/token-check/route.ts`, `src/app/actions.json/route.ts`, `src/components/SolanaLiveBar.tsx`):**
+   - `GET /api/solana/token-search` (search Solana tokens/pools by plain-English name, ticker, or contract address)
+   - `GET /api/solana/token-check`, `GET /api/solana/pool-check`, `GET /api/solana/wallet-digest`, `GET /api/solana/rwa-markets`, `GET /api/solana/fiat-rates`
+3. **Solana Actions / Blinks, Wallet Integration & Plain-English UX (`src/app/api/actions/token-check/route.ts`, `src/app/actions.json/route.ts`, `src/components/SolanaLiveBar.tsx`):**
    - Shareable Blink URLs returning live pre-swap safety verdicts and building valid unsigned Solana SPL Memo safety-attestation transactions.
-   - Browser wallet connect (Phantom / Solflare) plus one-click sample tokens (`SOL`, `JUP`, `BONK`, `PYUSD`).
+   - Browser wallet connect (Phantom / Solflare), ticker search bar, live FX toggle, plus one-click sample tokens (`SOL`, `JUP`, `BONK`, `PYUSD`).
+4. **Built-in 2:45 Demo Director & Custom Editorial Artwork (`src/components/DemoDirector.tsx`, `DEMO_SCRIPT.md`, `public/brand/whatif-logo.jpg`, `public/demo/*.jpg`):**
+   - Click **"Watch 2:45 Demo"** on the landing page or app header to watch an automated, animated 9-beat walkthrough (gliding cursor, spotlight callout box, real workbench math, simulated AI chat callouts, and `H` Clean Record mode) synced to [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md).
 
 ## How CoinGecko API is used
 
 - **Endpoints (`src/crud/coingecko_market_crud.ts`):**
+  - `GET /onchain/search/pools?query={q}&network=solana&include=base_token,quote_token,dex` for plain-English token name and ticker discovery.
   - `GET /onchain/networks/solana/tokens/{address}?include=top_pools&include_composition=true` for price, FDV, liquidity reserves, and top pool composition.
   - `GET /onchain/networks/solana/tokens/{address}/info` for GT Score and Solana holder distribution (`top_10`).
   - `GET /onchain/networks/solana/tokens/{address}/top_holders` (Pro/Analyst tier) for top holder concentration.
   - `GET /onchain/networks/solana/tokens/{address}/pools` and `GET /onchain/networks/solana/pools/{pool_address}/ohlcv/day` for 24h buy/sell pressure, volume, TVL, and 30-day historical closes.
-  - `GET /onchain/wallets/{address}/balances` and `GET /onchain/wallets/{address}/pnl` (Pro/Analyst tier), plus `GET /simple/price` and `GET /simple/token_price/solana` for wallet valuation.
+  - `GET /onchain/wallets/{address}/balances` and `GET /onchain/wallets/{address}/pnl` (Pro/Analyst tier), plus `GET /simple/price` (including live USDC fiat FX conversion across `EUR`, `GBP`, `CAD`, `AUD`, `MYR`, `NGN`, `PHP`) and `GET /simple/token_price/solana`.
   - `GET /rwas/markets` for tokenized stock, ETF, and commodity comparison feeds.
 - **Tier & Graceful Fallback:** Configured for CoinGecko Pro/Analyst (`https://pro-api.coingecko.com/api/v3` with `x-cg-pro-api-key`) via `COINGECKO_API_KEY`, supporting Demo (`x-cg-demo-api-key`) via `COINGECKO_API_TIER=demo`, and falling back cleanly to public GeckoTerminal (`https://api.geckoterminal.com/api/v2`) and keyless CoinGecko `/simple/price` when no key is set.
-- **Attribution:** `Powered by CoinGecko API` is displayed on the live Solana workbench bar, landing page, and About settings with a link to CoinGecko API.
+- **Attribution:** `Powered by CoinGecko API` is displayed on the live Solana workbench bar, Demo Director, landing page, and About settings with a link to CoinGecko API.
 
 ## How Solana is used
 
@@ -145,7 +150,7 @@ Signed-out visitors get a landing page (`src/components/Landing.tsx`, also at `/
 Requirements: Node 20.9+ and pnpm.
 
 ```bash
-git clone <this repo> playbook && cd playbook
+git clone https://github.com/Ksschkw/playbook.git whatif-sol && cd whatif-sol
 pnpm install
 cp .env.example .env.local
 ```
@@ -179,10 +184,16 @@ LLM_PROVIDER=openai-compatible  LLM_MODEL=qwen2.5:14b  OPENAI_COMPATIBLE_BASE_UR
 
 ## Deploy (Vercel + Neon)
 
-1. Push to GitHub and import the repo in Vercel.
+See [`DEPLOY_VERCEL.md`](DEPLOY_VERCEL.md) for the complete environment-variable reference, free-tier API key setup (`AUTH_SECRET`, `GROQ_API_KEY`, Neon `DATABASE_URL`, `COINGECKO_API_KEY`, `SOLANA_RPC_URL`, `MEMWAL_*`), and post-deploy verification URLs.
+
+1. Push to GitHub (`Ksschkw/playbook`) and import the repo in Vercel.
 2. Add a Neon Postgres database from the Vercel Marketplace (it sets `DATABASE_URL`). Tables are created automatically on first request.
-3. Add `GROQ_API_KEY`, `MEMWAL_ACCOUNT_ID`, `MEMWAL_PRIVATE_KEY`, `MEMWAL_SERVER_URL` and `AUTH_SECRET` in the project's environment variables.
+3. Add `AUTH_SECRET`, `GROQ_API_KEY`, `LLM_PROVIDER`, `LLM_MODEL`, and optional `COINGECKO_API_KEY` / `SOLANA_RPC_URL` / `MEMWAL_*` environment variables.
 4. Deploy.
+
+## Demo Script
+
+See [`DEMO_SCRIPT.md`](DEMO_SCRIPT.md) for the exact 2:45 voiceover script synced to the built-in **Watch 2:45 Demo** button.
 
 ## Project layout
 

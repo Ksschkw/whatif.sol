@@ -394,7 +394,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5">
         {sim.id === "solana_wallet" ? (
           <button
             data-demo="sample-wallet-btn"
@@ -402,7 +402,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
               setAddressInput(SAMPLE_WALLET);
               void runLookup(SAMPLE_WALLET);
             }}
-            className="text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2"
+            className="shrink-0 whitespace-nowrap text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2"
           >
             Try sample wallet
           </button>
@@ -415,7 +415,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
                 setAddressInput(sample.address);
                 void runLookup(sample.address);
               }}
-              className="text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2 mono"
+              className="shrink-0 whitespace-nowrap text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2 mono"
             >
               {sample.label}
             </button>
@@ -429,7 +429,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
                   onApplyLiveParams({ mode: "pay", currency: code, liveFxUsdPerUnit: usdVal });
                   setStatusNote(`Live CoinGecko rate applied: 1 ${code} = $${usdVal.toFixed(4)} USDC.`);
                 }}
-                className="text-[11.5px] px-2 py-0.5 border border-dashed border-navy/40 rounded hover:border-navy text-navy mono"
+                className="shrink-0 whitespace-nowrap text-[11.5px] px-2 py-0.5 border border-dashed border-navy/40 rounded hover:border-navy text-navy mono"
               >
                 {code} ${usdVal < 0.01 ? usdVal.toFixed(5) : usdVal.toFixed(3)}
               </button>
@@ -444,7 +444,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
                   });
                   setStatusNote(`${rwa.name} (${rwa.symbol}): $${rwa.priceUsd.toLocaleString()} (${rwa.priceChange24hPct >= 0 ? "+" : ""}${rwa.priceChange24hPct.toFixed(2)}% 24h).`);
                 }}
-                className="text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2 mono"
+                className="shrink-0 whitespace-nowrap text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2 mono"
               >
                 {rwa.symbol} ${rwa.priceUsd.toFixed(2)}
               </button>
@@ -452,13 +452,13 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
           </>
         )}
 
-        <div className="flex-1" />
+        <div className="flex-1 shrink-0 min-w-2" />
 
         <a
           href="https://www.coingecko.com/en/api"
           target="_blank"
           rel="noreferrer"
-          className="text-[11px] text-ink-3 hover:text-ink underline decoration-dotted"
+          className="shrink-0 whitespace-nowrap text-[11px] text-ink-3 hover:text-ink underline decoration-dotted"
         >
           Powered by CoinGecko API{tierLabel === "public_fallback" ? " (public feed)" : ""}
         </a>

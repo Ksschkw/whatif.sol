@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 /** Sign in / sign up card (username + passcode, optional own Walrus Memory account). */
@@ -109,6 +110,12 @@ export function LoginCard() {
       <button disabled={busy || !username || passcode.length < 4} className="btn-ink py-2 text-lg mt-1">
         {busy ? "Opening your notebook…" : "Open my notebook →"}
       </button>
+      <Link
+        href="/?sandbox=1"
+        className="text-center hand text-[15px] text-navy hover:underline decoration-dotted pt-1"
+      >
+        Just exploring? Open live Workbench without signing in →
+      </Link>
     </form>
   );
 }

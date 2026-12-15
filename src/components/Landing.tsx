@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { CATEGORIES, SIMS } from "@/lib/sims";
 import { BenchIcon, Gear, KnifeSwitch, SketchDefs, Walrus } from "./Doodles";
-import DemoDirector from "./DemoDirector";
 import EmailSignup from "./EmailSignup";
 import Icon from "./Icon";
 import { LoginCard } from "./Login";
@@ -22,7 +21,6 @@ const GITHUB_URL = "https://github.com/Ksschkw/playbook";
 export default function Landing({ signedIn }: { signedIn: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
-  const [showDemo, setShowDemo] = useState(false);
 
   // the margin doodles (gears, pendulum, spring) turn with the page: scroll position goes out as CSS variables
   useEffect(() => {
@@ -66,66 +64,71 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
     return () => io.disconnect();
   }, []);
 
-  const cta = signedIn ? { href: "/", label: "Back to my notebook" } : { href: "#start", label: "Open my notebook" };
+  const cta = signedIn
+    ? { href: "/", label: "Notebook", fullLabel: "Back to my notebook" }
+    : { href: "/?sandbox=1", label: "Try Live", fullLabel: "Try Live (No Sign-Up)" };
 
   return (
     <div ref={root} className="graph-paper min-h-dvh overflow-x-clip">
       <SketchDefs />
-      {/* top bar */}
-      <header className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center gap-3">
-        <a href={signedIn ? "/" : "#top"} className="flex items-center gap-2">
-          <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-8 h-8 rounded-[4px] border border-ink/30" />
-          <span className="hand text-2xl">WhatIf.sol</span>
+      {/* top bar: stays single-line without clipping or overlapping on 390px phones */}
+      <header className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center gap-2 sm:gap-3">
+        <a href={signedIn ? "/" : "#top"} className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+          <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-7 h-7 sm:w-8 sm:h-8 rounded-[4px] border border-ink/30 shrink-0" />
+          <span className="hand text-[20px] sm:text-2xl leading-none">WhatIf.sol</span>
         </a>
         <nav className="hidden md:flex items-center gap-5 ml-6 hand text-[15px] text-ink-2">
           <a href="#walrus" className="hover:text-ink">Walrus Memory</a>
           <a href="#how" className="hover:text-ink">How it works</a>
           <a href="#uses" className="hover:text-ink">Solana benches</a>
         </nav>
-        <div className="flex-1" />
-        <button
-          onClick={() => setShowDemo(true)}
-          className="btn-ink px-3 py-1 text-[14px] bg-note text-navy flex items-center gap-1.5 whitespace-nowrap"
+        <div className="flex-1 min-w-0" />
+        <Link
+          href="/?demo=1"
+          className="btn-ink px-2.5 sm:px-3 py-1 text-[13px] sm:text-[14px] bg-note text-navy flex items-center gap-1 whitespace-nowrap shrink-0"
         >
           <Icon name="bolt" className="text-red" />
-          Watch 2:45 Demo
-        </button>
-        <a href={cta.href} className="btn-ink px-3 py-1 text-[15px] whitespace-nowrap">
-          {cta.label} →
-        </a>
+          <span className="sm:hidden">Demo</span>
+          <span className="hidden sm:inline">Watch 2:30 Demo</span>
+        </Link>
+        <Link href={cta.href} className="btn-ink px-2.5 sm:px-3 py-1 text-[13px] sm:text-[15px] whitespace-nowrap shrink-0">
+          <span className="sm:hidden">{cta.label} →</span>
+          <span className="hidden sm:inline">{cta.fullLabel} →</span>
+        </Link>
       </header>
 
       {/* hero */}
-      <section id="top" className="max-w-6xl mx-auto px-4 sm:px-6 pt-6 sm:pt-12 pb-10 grid md:grid-cols-2 gap-10 items-center">
-        <div>
-          <p className="fall hand text-navy text-[17px] flex items-center gap-2" style={v(0)}>
-            <Walrus size={30} className="wobble" /> Solana what-if workbench powered by{" "}
+      <section id="top" className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-12 pb-10 grid md:grid-cols-2 gap-8 md:gap-10 items-center">
+        <div className="min-w-0">
+          <div className="fall hand text-navy text-[15px] sm:text-[17px] flex flex-wrap items-center gap-x-1.5 gap-y-0.5" style={v(0)}>
+            <Walrus size={26} className="wobble shrink-0" />
+            <span>Solana what-if workbench powered by</span>
             <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline decoration-dotted">
               CoinGecko API
             </a>
-          </p>
-          <h1 className="fall hand text-[40px] sm:text-[54px] leading-[1.05] mt-3" style={v(80)}>
+          </div>
+          <h1 className="fall hand text-[36px] sm:text-[54px] leading-[1.06] mt-3" style={v(80)}>
             Test Solana swaps, LPs &amp; wallets on a workbench that <span className="text-navy underline decoration-wavy decoration-2 underline-offset-8">remembers you</span>.
           </h1>
-          <p className="fall text-[17px] text-ink-2 mt-5 max-w-[34rem]" style={v(160)}>
+          <p className="fall text-[16px] sm:text-[17px] text-ink-2 mt-5 max-w-[34rem]" style={v(160)}>
             Search any Solana token by name, connect your wallet, or ask a question in plain English. WhatIf.sol pulls live CoinGecko &amp; Solana RPC figures, runs a deterministic visual test, and remembers your rules.
           </p>
-          <div className="fall flex flex-wrap gap-3 mt-7" style={v(240)}>
-            <a href={cta.href} className="btn-ink px-5 py-2 text-[18px] bg-note">
-              {cta.label} →
-            </a>
-            <button
-              onClick={() => setShowDemo(true)}
-              className="btn-ink px-4 py-2 text-[17px] flex items-center gap-2"
+          <div className="fall flex flex-wrap gap-2.5 sm:gap-3 mt-6 sm:mt-7" style={v(240)}>
+            <Link href={cta.href} className="btn-ink px-4 sm:px-5 py-2 text-[16px] sm:text-[18px] bg-note">
+              {cta.fullLabel} →
+            </Link>
+            <Link
+              href="/?demo=1"
+              className="btn-ink px-4 py-2 text-[16px] sm:text-[17px] flex items-center gap-2"
             >
-              <Icon name="bolt" className="text-red" /> Watch 2:45 Demo
-            </button>
-            <a href="#walrus" className="hand text-[17px] px-2 py-2 underline decoration-dotted underline-offset-4 flex items-center gap-2">
-              How it works <Icon name="arrow-down" />
+              <Icon name="bolt" className="text-red" /> Watch 2:30 Demo
+            </Link>
+            <a href="#start" className="hand text-[16px] sm:text-[17px] px-2 py-2 underline decoration-dotted underline-offset-4 flex items-center gap-1.5">
+              Sign in for memory <Icon name="arrow-down" />
             </a>
           </div>
           <p className="fall text-[13px] text-ink-3 mt-4" style={v(300)}>
-            Free. No email needed to sign up. Works on your phone.
+            Free. Zero sign-up required to test Solana tokens, Blinks, LP math &amp; wallets.
           </p>
         </div>
         <HeroMock />
@@ -263,8 +266,6 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
           </div>
         </section>
       </div>
-
-      {showDemo && <DemoDirector mode="landing" onClose={() => setShowDemo(false)} />}
 
       <footer className="border-t border-dashed border-ink/30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] text-ink-3 items-center">
@@ -518,13 +519,13 @@ function HeroMock() {
             <Walrus size={18} className="text-navy" /> MEMORY ON
           </span>
         </div>
-        <div className="flex flex-col gap-2.5">
-          <div className="fall self-end max-w-[85%] bg-note border border-ink/25 shadow-[2px_2px_0_var(--shadow)] px-3 py-1.5 text-[14px] rotate-[0.4deg]" style={v(450, 3)}>
+        <div className="flex flex-col gap-3">
+          <div className="fall self-end max-w-[92%] sm:max-w-[85%] bg-note border border-ink/25 shadow-[2px_2px_0_var(--shadow)] px-3 py-1.5 text-[13.5px] sm:text-[14px]" style={v(450, 1)}>
             Is JUP safe for a $250 swap right now?
           </div>
-          <div className="fall self-start max-w-[95%] text-[14px]" style={v(700, -2)}>
-            <span className="stamp text-[11px] text-blue mr-2">RECALLED 3</span>
-            Your rule requires at least $50k liquidity and revoked freeze authority. JUP has $450k pool depth, both authorities revoked, and ~0.11% slippage.
+          <div className="fall self-start max-w-full text-[13.5px] sm:text-[14px] leading-relaxed" style={v(700, 0)}>
+            <span className="stamp text-[10.5px] text-blue mr-2 mb-1 inline-block align-middle">RECALLED 3</span>
+            <span>Your rule requires at least $50k liquidity and revoked freeze authority. JUP has $450k pool depth, both authorities revoked, and ~0.11% slippage.</span>
           </div>
         </div>
         <div className="fall mt-3 ink-box-soft bg-sheet-2 p-2.5 flex items-center gap-3" style={v(950, 4)}>
@@ -549,8 +550,8 @@ function HeroMock() {
           </div>
         </div>
         <div
-          className="bb-stamp absolute -right-2 -bottom-4 stamp text-[17px] text-green bg-sheet"
-          style={{ opacity: done ? 1 : 0, transform: `rotate(-10deg) scale(${done ? 1 : 1.6})` }}
+          className="bb-stamp absolute right-1 sm:-right-2 -bottom-3 stamp text-[15px] sm:text-[17px] text-green bg-sheet"
+          style={{ opacity: done ? 1 : 0, transform: `rotate(-8deg) scale(${done ? 1 : 1.4})` }}
           aria-hidden={!done}
         >
           SAFE TO SWAP

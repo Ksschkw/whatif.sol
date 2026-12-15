@@ -1,64 +1,97 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ParamValue } from "@/lib/sims";
-import Icon from "./Icon";
+import { renderStoryScene, type StorySceneId } from "./DemoScenes";
 
 export type DemoMode = "app" | "landing";
 
-type BeatId = "problem" | "meet" | "preswap_safe" | "preswap_rug" | "blink" | "lp_check" | "pay_rwa" | "wallet_memory" | "closing";
-
-interface DemoBeat {
-  readonly id: BeatId;
-  readonly startSec: number;
-  readonly endSec: number;
-  readonly sceneTitle: string;
+interface DemoStep {
+  readonly id: string;
+  readonly actLabel: string;
+  readonly badge: string;
+  readonly title: string;
   readonly caption: string;
-  readonly cueHint: string;
+  readonly durationMs: number;
+  readonly kind: "story" | "spotlight";
+  readonly storyScene?: StorySceneId;
+  readonly editorialImage?: string;
   readonly targetSelector?: string;
   readonly simId?: string;
   readonly params?: Record<string, ParamValue>;
   readonly runTest?: boolean;
   readonly memoryOn?: boolean;
-  readonly illustration?: string;
-  readonly customVisual?: "wallet_guardian";
-  readonly badgeText?: string;
-  readonly chatPrompt?: string;
-  readonly chatReply?: string;
+  readonly mobileTab?: "chat" | "bench";
+  readonly chatCallout?: { readonly ask: string; readonly reply: string };
 }
 
-const TOTAL_DURATION_SEC = 165;
-
-const DEMO_BEATS: readonly DemoBeat[] = [
+const DEMO_STEPS: readonly DemoStep[] = [
   {
-    id: "problem",
-    startSec: 0,
-    endSec: 22,
-    sceneTitle: "1. The Problem",
-    caption: "Everyday users want to swap, LP, or pay on Solana -- without ten-tab dashboards or hidden rug traps.",
-    cueHint: "Read Beat 1: Why normies get burned by raw DEX charts, hidden freeze authority, and thin pools.",
-    illustration: "/demo/rug-detective.jpg",
-    badgeText: "PROBLEM",
-  },
-  {
-    id: "meet",
-    startSec: 22,
-    endSec: 42,
-    sceneTitle: "2. Meet WhatIf.sol",
-    caption: "WhatIf.sol pulls live CoinGecko & Solana RPC data into a friendly workbench that tests ideas before you spend a cent.",
-    cueHint: "Read Beat 2: Introduce WhatIf.sol + CoinGecko API + zero-hallucination math.",
-    targetSelector: '[data-demo="live-bar"]',
-    illustration: "/demo/gecko-guide.jpg",
-    badgeText: "POWERED BY COINGECKO API",
+    id: "act1-story-trap",
+    actLabel: "ACT 1 · THE PROBLEM",
+    badge: "WHY USERS GET BURNED",
+    title: "A GROUP-CHAT TOKEN LINK",
+    caption: "Ten raw explorer tabs still miss hidden freeze traps.",
+    durationMs: 9000,
+    kind: "story",
+    storyScene: "blind_trap",
+    editorialImage: "/demo/rug-detective.jpg",
     simId: "solana_preswap",
   },
   {
-    id: "preswap_safe",
-    startSec: 42,
-    endSec: 62,
-    sceneTitle: "3A. Pre-Swap Safety Check (Safe)",
-    caption: "Search any token by ticker or mint. WhatIf.sol checks live pool depth, holder concentration, and mint/freeze authority.",
-    cueHint: "Read Beat 3A: Point out JUP $250 check -- Mint revoked, Freeze revoked, SAFE TO SWAP.",
+    id: "act1-spot-thin",
+    actLabel: "ACT 1 · THE PROBLEM",
+    badge: "THIN POOL + FREEZE",
+    title: "BEFORE YOU SPEND $500",
+    caption: "$500 into a $6k pool with active freeze triggers ~14% slippage.",
+    durationMs: 10000,
+    kind: "spotlight",
+    targetSelector: '[data-demo="live-bar"]',
+    simId: "solana_preswap",
+    params: {
+      tradeUsd: 500,
+      liquidityUsd: 6000,
+      top10Pct: 68,
+      sellPressurePct: 74,
+      poolAgeDays: 0.2,
+      mintRevoked: false,
+      freezeRevoked: false,
+    },
+    mobileTab: "bench",
+  },
+  {
+    id: "act1-spot-rug-stamp",
+    actLabel: "ACT 1 · THE PROBLEM",
+    badge: "HIGH RUG RISK CAUGHT",
+    title: "THE BIG RED TEST",
+    caption: "WhatIf.sol flags Freeze Authority active before you lose a cent.",
+    durationMs: 9000,
+    kind: "spotlight",
+    targetSelector: '[data-tour="run"]',
+    simId: "solana_preswap",
+    runTest: true,
+    mobileTab: "bench",
+  },
+  {
+    id: "act2-story-engine",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "POWERED BY COINGECKO API",
+    title: "COINGECKO DATA, ZERO GUESSES",
+    caption: "Live CoinGecko pools and Solana RPC feed deterministic browser math.",
+    durationMs: 9000,
+    kind: "story",
+    storyScene: "coingecko_engine",
+    editorialImage: "/demo/gecko-guide.jpg",
+    simId: "solana_preswap",
+  },
+  {
+    id: "act2-spot-safe-jup",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "SAFE TO SWAP",
+    title: "SEARCH BY NAME OR CLICK JUP",
+    caption: "Jupiter passes with $450k depth and revoked mint/freeze authority.",
+    durationMs: 12000,
+    kind: "spotlight",
     targetSelector: '[data-demo="sample-jup"]',
     simId: "solana_preswap",
     params: {
@@ -71,51 +104,43 @@ const DEMO_BEATS: readonly DemoBeat[] = [
       freezeRevoked: true,
     },
     runTest: true,
-    badgeText: "SAFE TO SWAP",
-    chatPrompt: "Is JUP safe for a $250 swap right now?",
-    chatReply: "Clear for $250: $450k pool depth keeps slippage under 0.12%, and both mint and freeze authorities are revoked.",
-  },
-  {
-    id: "preswap_rug",
-    startSec: 62,
-    endSec: 77,
-    sceneTitle: "3B. Catching a Rug Before You Ape",
-    caption: "Now try a thin memecoin: $6k liquidity, 68% held by top 10 wallets, and active freeze authority.",
-    cueHint: "Read Beat 3B: Watch the workbench stamp HIGH RUG RISK before a single dollar is lost.",
-    targetSelector: '[data-tour="run"]',
-    simId: "solana_preswap",
-    params: {
-      tradeUsd: 500,
-      liquidityUsd: 6000,
-      top10Pct: 68,
-      sellPressurePct: 74,
-      poolAgeDays: 0.2,
-      mintRevoked: false,
-      freezeRevoked: false,
+    mobileTab: "bench",
+    chatCallout: {
+      ask: "Is JUP safe for a $250 swap?",
+      reply: "Clear: $450k pool depth (~0.11% slippage) and both authorities revoked.",
     },
-    runTest: true,
-    badgeText: "HIGH RUG RISK",
-    chatPrompt: "What happens if I put $500 into this new pool?",
-    chatReply: "Stop -- risk score 100/100. Active freeze authority lets the creator block sells, and $500 moves price by ~14%.",
   },
   {
-    id: "blink",
-    startSec: 77,
-    endSec: 88,
-    sceneTitle: "3C. Shareable Solana Blink",
-    caption: "Copy a Solana Action Blink URL (/api/actions/token-check) so anyone can verify and sign an onchain safety receipt.",
-    cueHint: "Read Beat 3C: Highlight Copy Blink URL and Solana Actions transaction attestation.",
+    id: "act2-spot-blink",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "SOLANA ACTION BLINK",
+    title: "SHARE & SIGN ONCHAIN RECEIPTS",
+    caption: "Copy /api/actions/token-check so anyone can verify and sign.",
+    durationMs: 10000,
+    kind: "spotlight",
     targetSelector: '[data-demo="copy-blink-btn"]',
     simId: "solana_preswap",
-    badgeText: "SOLANA ACTION BLINK",
+    mobileTab: "bench",
   },
   {
-    id: "lp_check",
-    startSec: 88,
-    endSec: 109,
-    sceneTitle: "4A. LP Reality Check",
-    caption: "CoinGecko pool TVL, 24h volume, and 30-day OHLCV volatility answer: does LPing beat just holding if SOL drops 35%?",
-    cueHint: "Read Beat 4A: Fees (+$150) vs impermanent loss (-2.26%) animated day by day.",
+    id: "act2-story-lp",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "COINGECKO 30D OHLCV",
+    title: "DOES LPING BEAT JUST HOLDING?",
+    caption: "Live pool TVL, 24h volume, and 30d volatility race fees vs IL.",
+    durationMs: 8000,
+    kind: "story",
+    storyScene: "lp_race",
+    simId: "solana_lp",
+  },
+  {
+    id: "act2-spot-lp",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "+$127 NET AHEAD",
+    title: "SOL DROPS -35% OVER 30 DAYS",
+    caption: "Projected +$150 trading fees beat -2.26% impermanent loss here.",
+    durationMs: 13000,
+    kind: "spotlight",
     targetSelector: '[data-tour="bench"]',
     simId: "solana_lp",
     params: {
@@ -127,39 +152,64 @@ const DEMO_BEATS: readonly DemoBeat[] = [
       days: 30,
     },
     runTest: true,
-    badgeText: "COINGECKO 30D OHLCV",
-    chatPrompt: "If SOL drops 35% over 30 days, does my LP still beat holding?",
-    chatReply: "Yes on this pool: +$150 in fees beats the 2.26% impermanent loss, leaving LP ahead by +$127.",
+    mobileTab: "bench",
+    chatCallout: {
+      ask: "If SOL drops 35%, does my LP still win?",
+      reply: "Yes on this pool: +$150 fees outweigh $23 IL, leaving LP +$127 ahead.",
+    },
   },
   {
-    id: "pay_rwa",
-    startSec: 109,
-    endSec: 128,
-    sceneTitle: "4B. Pay Any Token & RWA Hedges",
-    caption: "Quote live CoinGecko fiat checkout rates (EUR, NGN, GBP -> USDC) and hedge crypto drawdowns with tokenized stocks.",
-    cueHint: "Read Beat 4B: Live CoinGecko fiat FX + RWA markets powering everyday payments & hedges.",
+    id: "act2-story-rwa",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "PAY ANY TOKEN + RWAS",
+    title: "EVERYDAY FX & RWA HEDGES",
+    caption: "Quote EUR, NGN, or GBP checkout with live CoinGecko FX and RWAs.",
+    durationMs: 8000,
+    kind: "story",
+    storyScene: "pay_rwa_hedge",
+    simId: "solana_rwa",
+  },
+  {
+    id: "act2-spot-rwa",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "LIVE COINGECKO FX",
+    title: "EUR 120 CHECKOUT -> USDC",
+    caption: "Verifies token pool liquidity and converts live via /simple/price.",
+    durationMs: 14000,
+    kind: "spotlight",
     targetSelector: '[data-demo="live-rwa-btn"]',
     simId: "solana_rwa",
     params: {
       mode: "pay",
       merchantAmount: 120,
       currency: "EUR",
-      liveFxUsdPerUnit: 1.08,
+      liveFxUsdPerUnit: 1.074,
       poolLiquidityUsd: 120000,
       maxSlippagePct: 1.5,
     },
     runTest: true,
-    badgeText: "LIVE FX + RWAS",
+    mobileTab: "bench",
   },
   {
-    id: "wallet_memory",
-    startSec: 128,
-    endSec: 149,
-    sceneTitle: "5. Wallet Digest & Walrus Memory",
-    caption: "Connect Phantom or Solflare to stress-test real holdings -- while Walrus Memory remembers your rules across sessions.",
-    cueHint: "Read Beat 5: Show real wallet stress test + Walrus Memory kill switch.",
-    targetSelector: '[data-tour="memory"]',
-    customVisual: "wallet_guardian",
+    id: "act2-story-walrus",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "PHANTOM + WALRUS MEMORY",
+    title: "RULES THAT FOLLOW EVERYWHERE",
+    caption: "Connect your wallet and store safety limits across sessions.",
+    durationMs: 9000,
+    kind: "story",
+    storyScene: "walrus_guardian",
+    simId: "solana_wallet",
+  },
+  {
+    id: "act2-spot-wallet",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "WALLET STRESS TEST",
+    title: "STRESS-TEST REAL HOLDINGS",
+    caption: "See if your portfolio stays above your comfort floor in a crash.",
+    durationMs: 13000,
+    kind: "spotlight",
+    targetSelector: '[data-tour="bench"]',
     simId: "solana_wallet",
     params: {
       portfolioUsd: 2500,
@@ -170,62 +220,110 @@ const DEMO_BEATS: readonly DemoBeat[] = [
       targetFloorUsd: 1800,
     },
     runTest: true,
-    memoryOn: true,
-    badgeText: "PHANTOM + WALRUS MEMORY",
-    chatPrompt: "Remember my rule: never buy tokens under $50k liquidity.",
-    chatReply: "Saved to Walrus Memory. Next session opens with your $50k liquidity floor and safety limits intact.",
+    mobileTab: "bench",
   },
   {
-    id: "closing",
-    startSec: 149,
-    endSec: TOTAL_DURATION_SEC,
-    sceneTitle: "6. Built for Everyday Solana Users",
-    caption: "WhatIf.sol -- zero-jargon consumer safety, live CoinGecko data, Solana RPC & Blinks, and persistent Walrus Memory.",
-    cueHint: "Read Beat 6: Clean close -- stop recording at 2:45.",
-    illustration: "/demo/gecko-guide.jpg",
-    badgeText: "WHATIF.SOL",
+    id: "act2-spot-memory",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "CROSS-SESSION MEMORY",
+    title: "WALRUS MEMORY KILL SWITCH",
+    caption: "Saves your $50k liquidity rule and loads it next session.",
+    durationMs: 11000,
+    kind: "spotlight",
+    targetSelector: '[data-tour="memory"]',
+    memoryOn: true,
+    mobileTab: "bench",
+    chatCallout: {
+      ask: "Remember: never buy pools below $50k depth.",
+      reply: "Saved to Walrus Memory. Every future sheet enforces your limit.",
+    },
+  },
+  {
+    id: "act2-closing",
+    actLabel: "CLOSING SUMMARY",
+    badge: "READY FOR JUDGES",
+    title: "WHATIF.SOL",
+    caption: "Try live search, pre-swap checks, Blinks, LP sims & Walrus Memory.",
+    durationMs: 15000,
+    kind: "story",
+    storyScene: "closing",
   },
 ];
 
-function formatTime(seconds: number): string {
-  const clamped = Math.max(0, Math.floor(seconds));
-  const mins = Math.floor(clamped / 60);
-  const secs = clamped % 60;
-  return `${mins}:${String(secs).padStart(2, "0")}`;
+const TOTAL_MS = DEMO_STEPS.reduce((acc, step) => acc + step.durationMs, 0);
+
+function formatSec(ms: number): string {
+  const totalSec = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(totalSec / 60);
+  const s = totalSec % 60;
+  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-interface TargetRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
+function queryVisibleTarget(selector?: string): Element | null {
+  if (!selector) return null;
+  const list = document.querySelectorAll(selector);
+  for (const el of list) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) return el;
+  }
+  return null;
 }
 
-function WalletGuardianIllustration() {
-  return (
-    <svg viewBox="0 0 200 200" className="w-full max-w-[190px] aspect-square text-ink" aria-label="Wallet guardian under umbrella">
-      <rect x="4" y="4" width="192" height="192" rx="4" fill="#fbfaf6" stroke="rgba(29,31,36,0.18)" strokeWidth="1.5" />
-      <g stroke="rgba(35,51,107,0.12)" strokeWidth="1">
-        <path d="M40 4 V196 M80 4 V196 M120 4 V196 M160 4 V196 M4 40 H196 M4 80 H196 M4 120 H196 M4 160 H196" />
-      </g>
-      {/* Gentle ink rain */}
-      <g stroke="#23336b" strokeWidth="1.5" strokeLinecap="round" opacity="0.45">
-        <path d="M32 22 l-4 10 M64 16 l-4 10 M136 18 l-4 10 M168 26 l-4 10 M24 58 l-4 10 M176 58 l-4 10" />
-      </g>
-      {/* Sturdy canopy umbrella */}
-      <path d="M28 74 Q100 18 172 74 Q152 66 136 74 Q118 66 100 74 Q82 66 64 74 Q46 66 28 74 Z" fill="rgba(46,125,79,0.22)" stroke="#1d1f24" strokeWidth="2.2" strokeLinejoin="round" />
-      <path d="M100 38 V152 Q100 166 86 164" fill="none" stroke="#1d1f24" strokeWidth="2.4" strokeLinecap="round" />
-      {/* Shield + Wallet */}
-      <path d="M62 96 H138 V144 Q138 164 100 176 Q62 164 62 144 Z" fill="rgba(35,51,107,0.12)" stroke="#23336b" strokeWidth="2.2" strokeLinejoin="round" />
-      <rect x="74" y="114" width="52" height="36" rx="4" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="2" />
-      <path d="M108 127 H128 V137 H108 Q103 132 108 127 Z" fill="rgba(201,138,18,0.35)" stroke="#1d1f24" strokeWidth="1.6" />
-      {/* Coin stack */}
-      <ellipse cx="144" cy="158" rx="14" ry="5" fill="rgba(201,138,18,0.35)" stroke="#1d1f24" strokeWidth="1.6" />
-      <ellipse cx="144" cy="151" rx="14" ry="5" fill="rgba(201,138,18,0.45)" stroke="#1d1f24" strokeWidth="1.6" />
-      <ellipse cx="144" cy="144" rx="14" ry="5" fill="rgba(201,138,18,0.55)" stroke="#1d1f24" strokeWidth="1.6" />
-    </svg>
-  );
+interface CalloutPlacement {
+  readonly top: number;
+  readonly left: number;
+  readonly width: number;
+  readonly pointerSide: "top" | "bottom" | "none";
 }
+
+function placeCalloutSafely(rect: DOMRect, vw: number, vh: number): CalloutPlacement {
+  const isMobile = vw < 640;
+  const width = isMobile ? Math.min(vw - 20, 356) : Math.min(370, vw - 32);
+  const estHeight = isMobile ? 168 : 190;
+  const gap = 16;
+  const pad = 10;
+  const minTop = 58;
+
+  // On desktop, if spotlighting a right-column workbench area with generous room on the left,
+  // place the callout beside it (over chat/sidebar edge) so the live canvas stays 100% unobstructed.
+  const spaceLeft = rect.left - pad;
+  if (!isMobile && vw >= 1024 && spaceLeft >= width + 20) {
+    return {
+      top: Math.max(minTop + 12, Math.min(rect.top + 12, vh - estHeight - 20)),
+      left: rect.left - width - 20,
+      width,
+      pointerSide: "none",
+    };
+  }
+
+  const centerX = rect.left + rect.width / 2;
+  const left = Math.max(pad, Math.min(centerX - width / 2, vw - width - pad));
+
+  const spaceBelow = vh - rect.bottom - pad;
+  const spaceAbove = rect.top - minTop;
+
+  if (spaceBelow >= estHeight + gap) {
+    return { top: rect.bottom + gap, left, width, pointerSide: "top" };
+  }
+  if (spaceAbove >= estHeight + gap) {
+    return { top: Math.max(minTop, rect.top - estHeight - gap), left, width, pointerSide: "bottom" };
+  }
+  return {
+    top: Math.max(minTop, vh - estHeight - (isMobile ? 14 : 24)),
+    left: isMobile ? (vw - width) / 2 : vw - width - 20,
+    width,
+    pointerSide: "none",
+  };
+}
+
+type Props = {
+  mode: DemoMode;
+  onClose: () => void;
+  onSwitchBench?: (simId: string) => void;
+  onApplyDials?: (simId: string, params: Record<string, ParamValue>, runTest?: boolean) => void;
+  onToggleMemory?: (on: boolean) => void;
+  onSwitchMobileTab?: (tab: "chat" | "bench") => void;
+};
 
 export default function DemoDirector({
   mode,
@@ -233,367 +331,350 @@ export default function DemoDirector({
   onSwitchBench,
   onApplyDials,
   onToggleMemory,
-}: {
-  mode: DemoMode;
-  onClose: () => void;
-  onSwitchBench?: (simId: string) => void;
-  onApplyDials?: (simId: string, params: Record<string, ParamValue>, runTest?: boolean) => void;
-  onToggleMemory?: (on: boolean) => void;
-}) {
-  const [elapsedSec, setElapsedSec] = useState(0);
+  onSwitchMobileTab,
+}: Props) {
+  const maskId = useId();
+  const [stepIndex, setStepIndex] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [cleanRecordMode, setCleanRecordMode] = useState(false);
-  const [targetRect, setTargetRect] = useState<TargetRect | null>(null);
-  const [cursorPt, setCursorPt] = useState<{ x: number; y: number }>({ x: 260, y: 220 });
-  const [clickPulse, setClickPulse] = useState(false);
-  const lastFiredBeatId = useRef<BeatId | null>(null);
+  const [cleanMode, setCleanMode] = useState(false);
+  const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
+  const [viewport, setViewport] = useState({ w: 1280, h: 800 });
 
-  const activeBeatIndex = useMemo(() => {
-    const found = DEMO_BEATS.findIndex((beat) => elapsedSec >= beat.startSec && elapsedSec < beat.endSec);
-    return found === -1 ? DEMO_BEATS.length - 1 : found;
-  }, [elapsedSec]);
+  const appliedRef = useRef<string>("");
+  const currentStep = DEMO_STEPS[stepIndex] ?? DEMO_STEPS[0];
+  const callbacksRef = useRef({
+    onSwitchBench,
+    onApplyDials,
+    onToggleMemory,
+    onSwitchMobileTab,
+    onClose,
+  });
+  useEffect(() => {
+    callbacksRef.current = {
+      onSwitchBench,
+      onApplyDials,
+      onToggleMemory,
+      onSwitchMobileTab,
+      onClose,
+    };
+  });
 
-  const beat = DEMO_BEATS[activeBeatIndex];
+  const elapsedMsBeforeStep = useMemo(() => {
+    let sum = 0;
+    for (let i = 0; i < stepIndex; i++) sum += DEMO_STEPS[i].durationMs;
+    return sum;
+  }, [stepIndex]);
 
-  // Advance master 2:45 timeline smoothly
+  const [stepProgressMs, setStepProgressMs] = useState(0);
+  const totalElapsedMs = elapsedMsBeforeStep + stepProgressMs;
+
+  // Apply app state transitions cleanly when entering a step (never cancelled by parent re-renders)
+  useEffect(() => {
+    if (appliedRef.current === currentStep.id) return;
+    appliedRef.current = currentStep.id;
+
+    if (mode !== "app") return;
+    const cb = callbacksRef.current;
+    if (currentStep.mobileTab) cb.onSwitchMobileTab?.(currentStep.mobileTab);
+    if (currentStep.memoryOn !== undefined) cb.onToggleMemory?.(currentStep.memoryOn);
+    if (currentStep.simId && currentStep.params) {
+      cb.onApplyDials?.(currentStep.simId, currentStep.params, Boolean(currentStep.runTest));
+    } else if (currentStep.simId && currentStep.runTest) {
+      cb.onApplyDials?.(currentStep.simId, {}, true);
+    } else if (currentStep.simId) {
+      cb.onSwitchBench?.(currentStep.simId);
+    }
+  }, [currentStep, mode]);
+
+  // Measure live spotlight element cleanly on resize/step change
+  const measure = useCallback(() => {
+    setViewport({ w: window.innerWidth, h: window.innerHeight });
+    if (currentStep.kind !== "spotlight") {
+      setTargetRect(null);
+      return;
+    }
+    const el = queryVisibleTarget(currentStep.targetSelector);
+    if (!el) {
+      setTargetRect(null);
+      return;
+    }
+    try {
+      el.scrollIntoView({ behavior: "auto", block: "nearest", inline: "nearest" });
+    } catch {}
+    setTargetRect(el.getBoundingClientRect());
+  }, [currentStep]);
+
+  useEffect(() => {
+    const t1 = setTimeout(measure, 120);
+    const t2 = setTimeout(measure, 420);
+    window.addEventListener("resize", measure);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+      window.removeEventListener("resize", measure);
+    };
+  }, [measure]);
+
+  // Zero-click autonomous timer loop
   useEffect(() => {
     if (!playing) return;
-    const interval = setInterval(() => {
-      setElapsedSec((prev) => {
-        if (prev + 0.25 >= TOTAL_DURATION_SEC) {
+    let last = performance.now();
+    const tick = setInterval(() => {
+      const now = performance.now();
+      const delta = now - last;
+      last = now;
+      setStepProgressMs((prev) => {
+        const next = prev + delta;
+        if (next >= currentStep.durationMs) {
+          if (stepIndex < DEMO_STEPS.length - 1) {
+            setStepIndex((idx) => Math.min(DEMO_STEPS.length - 1, idx + 1));
+            return 0;
+          }
           setPlaying(false);
-          return TOTAL_DURATION_SEC;
+          onClose();
+          return currentStep.durationMs;
         }
-        return prev + 0.25;
+        return next;
       });
-    }, 250);
-    return () => clearInterval(interval);
-  }, [playing]);
+    }, 100);
+    return () => clearInterval(tick);
+  }, [playing, currentStep, stepIndex, onClose]);
 
-  // Execute live app choreography once per beat entry
+  // Keyboard shortcuts: Space pause/play, H clean recording mode, Esc exit, Arrows navigate
   useEffect(() => {
-    if (lastFiredBeatId.current === beat.id) return;
-    lastFiredBeatId.current = beat.id;
-
-    if (mode === "app") {
-      if (beat.memoryOn !== undefined && onToggleMemory) {
-        onToggleMemory(beat.memoryOn);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key.toLowerCase() === "h") setCleanMode((c) => !c);
+      else if (e.code === "Space") {
+        e.preventDefault();
+        setPlaying((p) => !p);
+      } else if (e.key === "ArrowRight") {
+        setStepIndex((i) => Math.min(DEMO_STEPS.length - 1, i + 1));
+        setStepProgressMs(0);
+      } else if (e.key === "ArrowLeft") {
+        setStepIndex((i) => Math.max(0, i - 1));
+        setStepProgressMs(0);
       }
-      if (beat.simId && beat.params && onApplyDials) {
-        onApplyDials(beat.simId, beat.params, Boolean(beat.runTest));
-      } else if (beat.simId && onSwitchBench) {
-        onSwitchBench(beat.simId);
-      }
-    }
-
-    const measureTarget = () => {
-      if (!beat.targetSelector) {
-        setTargetRect(null);
-        return;
-      }
-      const elem = document.querySelector(beat.targetSelector);
-      if (!elem) {
-        setTargetRect(null);
-        return;
-      }
-      const box = elem.getBoundingClientRect();
-      if (box.width < 4 || box.height < 4) {
-        setTargetRect(null);
-        return;
-      }
-      setTargetRect({ x: box.left, y: box.top, w: box.width, h: box.height });
-      setCursorPt({ x: box.left + box.width * 0.52, y: box.top + box.height * 0.52 });
-      setClickPulse(true);
-      setTimeout(() => setClickPulse(false), 650);
     };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
-    const timer = setTimeout(measureTarget, 220);
-    return () => clearTimeout(timer);
-  }, [beat, mode, onApplyDials, onSwitchBench, onToggleMemory]);
+  const jumpTo = (idx: number) => {
+    appliedRef.current = "";
+    setStepIndex(idx);
+    setStepProgressMs(0);
+    setPlaying(true);
+  };
 
-  const jumpToBeat = useCallback((index: number) => {
-    const safeIdx = Math.max(0, Math.min(DEMO_BEATS.length - 1, index));
-    lastFiredBeatId.current = null;
-    setElapsedSec(DEMO_BEATS[safeIdx].startSec);
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-      if (event.key === " ") {
-        event.preventDefault();
-        setPlaying((prev) => !prev);
-      }
-      if (event.key.toLowerCase() === "h") {
-        setCleanRecordMode((prev) => !prev);
-      }
-      if (event.key === "ArrowRight") jumpToBeat(activeBeatIndex + 1);
-      if (event.key === "ArrowLeft") jumpToBeat(activeBeatIndex - 1);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [activeBeatIndex, jumpToBeat, onClose]);
-
-  const showStoryboardModal = mode === "landing" || beat.id === "problem" || beat.id === "meet" || beat.id === "closing";
+  const progressPct = Math.min(100, (totalElapsedMs / TOTAL_MS) * 100);
+  const placement = useMemo(
+    () => (targetRect ? placeCalloutSafely(targetRect, viewport.w, viewport.h) : null),
+    [targetRect, viewport],
+  );
 
   return (
-    <div className="fixed inset-0 z-[80] pointer-events-none select-none" role="dialog" aria-label="WhatIf.sol Interactive Demo">
-      {/* Subtle dim backdrop during full storyboard scenes */}
-      {showStoryboardModal && (
-        <div className="absolute inset-0 bg-ink/35 backdrop-blur-[1.5px] pointer-events-auto" />
-      )}
+    <div
+      className="fixed inset-0 z-[900] pointer-events-none select-none"
+      role="dialog"
+      aria-modal="true"
+      aria-label="WhatIf.sol Demo Tour"
+    >
+      {/* Top thin progress hairline (always clean even in recording mode) */}
+      <div className="fixed top-0 inset-x-0 h-[3px] bg-ink/15 z-[950]">
+        <div className="h-full bg-red transition-[width] duration-150" style={{ width: `${progressPct}%` }} />
+      </div>
 
-      {/* Animated SVG hand-drawn callout ring around real UI targets in App mode */}
-      {mode === "app" && targetRect && !showStoryboardModal && (
-        <svg className="absolute inset-0 w-full h-full pointer-events-none" aria-hidden>
-          <rect
-            key={`box-${beat.id}`}
-            x={targetRect.x - 6}
-            y={targetRect.y - 6}
-            width={targetRect.w + 12}
-            height={targetRect.h + 12}
-            rx={8}
-            fill="none"
-            stroke="#d9381e"
-            strokeWidth="2.8"
-            strokeDasharray="10 6"
-            className="animate-pulse"
-          />
-        </svg>
-      )}
-
-      {/* Smooth gliding pointer cursor in App mode */}
-      {mode === "app" && targetRect && (
-        <div
-          className="absolute transition-all duration-700 ease-out pointer-events-none z-[85]"
-          style={{ left: cursorPt.x, top: cursorPt.y, transform: "translate(-4px, -4px)" }}
-          aria-hidden
-        >
-          {clickPulse && (
-            <span className="absolute -left-3 -top-3 w-8 h-8 rounded-full border-2 border-red animate-ping" />
-          )}
-          <svg width="26" height="28" viewBox="0 0 26 28" className="drop-shadow-[2px_2px_0_rgba(0,0,0,0.35)]">
-            <path
-              d="M3 2 L22 14 L13 16 L17 25 L13 26.5 L9 17.5 L3 22 Z"
-              fill="#fbfaf6"
-              stroke="#1d1f24"
-              strokeWidth="2"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-      )}
-
-      {/* Center Storyboard Card (Problem / Meet / Closing, or full visual walkthrough on Landing) */}
-      {showStoryboardModal && (
-        <div className="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
-          <div
-            key={beat.id}
-            className="pointer-events-auto sheet ink-box max-w-2xl w-full p-5 sm:p-6 grid sm:grid-cols-[210px_1fr] gap-5 items-center bg-sheet"
-          >
-            <div className="ink-box-soft bg-paper p-2 flex flex-col items-center gap-2">
-              {beat.illustration ? (
-                <img
-                  src={beat.illustration}
-                  alt={beat.sceneTitle}
-                  className="w-full max-w-[190px] aspect-square object-cover rounded-[3px] border border-ink/20"
-                />
-              ) : beat.customVisual === "wallet_guardian" ? (
-                <WalletGuardianIllustration />
-              ) : (
-                <img
-                  src="/brand/whatif-logo.jpg"
-                  alt="WhatIf.sol emblem"
-                  className="w-36 h-36 object-contain rounded-[3px]"
-                />
-              )}
-              {beat.badgeText && (
-                <span className="stamp text-[10.5px] text-navy">{beat.badgeText}</span>
-              )}
-            </div>
-
-            <div className="flex flex-col gap-2.5 min-w-0">
-              <div className="flex items-center justify-between gap-2">
-                <span className="mono text-[11px] uppercase tracking-wider text-navy">
-                  {beat.sceneTitle}
-                </span>
-                <span className="mono text-[11px] text-ink-3">
-                  {formatTime(elapsedSec)} / {formatTime(TOTAL_DURATION_SEC)}
-                </span>
-              </div>
-              <h2 className="hand text-2xl sm:text-[26px] leading-tight text-ink">
-                {beat.caption}
-              </h2>
-
-              {beat.id === "problem" && (
-                <ul className="text-[13px] text-ink-2 flex flex-col gap-1.5 mt-1">
-                  <li className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-red shrink-0" />
-                    Hidden freeze authority or active mint traps
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-red shrink-0" />
-                    Thin liquidity that eats 15% slippage on a $500 swap
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-red shrink-0" />
-                    Ten-tab DEX charts too technical for everyday users
-                  </li>
-                </ul>
-              )}
-
-              {beat.id === "closing" && (
-                <div className="ink-box-soft bg-note/70 p-3 text-[12.5px] flex flex-col gap-1">
-                  <div className="flex items-center gap-2 font-semibold text-navy">
-                    <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-5 h-5 rounded-sm" />
-                    WhatIf.sol -- Consumer Apps Track
-                  </div>
-                  <p className="text-ink-2">
-                    CoinGecko API (Onchain Solana Pools, Holders, OHLCV, RWA, FX) + Solana JSON-RPC &amp; Actions/Blinks + Walrus Memory.
-                  </p>
-                </div>
-              )}
-
-              {mode === "landing" && beat.chatReply && (
-                <div className="ink-box-soft bg-note/60 p-2.5 text-[12.5px] flex flex-col gap-1">
-                  <div className="mono text-[11px] text-ink-3">User: &ldquo;{beat.chatPrompt}&rdquo;</div>
-                  <div className="text-ink font-medium">{beat.chatReply}</div>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11.5px] text-ink-3">
-                <span>Powered by CoinGecko API</span>
-                <span>|</span>
-                <span>Solana RPC &amp; Blinks</span>
-                <span>|</span>
-                <span>Walrus Memory</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Simulated Plain-English Chat Callout Card during live App beats */}
-      {mode === "app" && !showStoryboardModal && beat.chatReply && (
-        <div className="fixed bottom-20 left-3 sm:left-6 max-w-sm sheet ink-box p-3 bg-sheet/95 pointer-events-auto z-[82]">
-          <div className="flex items-center justify-between gap-2 mb-1">
-            <span className="hand text-[14px] text-navy flex items-center gap-1.5">
-              <img src="/brand/whatif-logo.jpg" alt="" className="w-4 h-4 rounded-sm" />
-              {beat.sceneTitle}
-            </span>
-            {beat.badgeText && <span className="stamp text-[9.5px] text-green">{beat.badgeText}</span>}
-          </div>
-          {beat.chatPrompt && (
-            <p className="text-[12px] text-ink-3 italic mb-1">&ldquo;{beat.chatPrompt}&rdquo;</p>
-          )}
-          <p className="text-[13px] text-ink leading-snug">{beat.chatReply}</p>
-        </div>
-      )}
-
-      {/* Clean bottom subtitle + Voiceover Cue + Director Controls */}
-      <div className="fixed bottom-3 inset-x-3 flex justify-center pointer-events-none z-[90]">
-        {cleanRecordMode ? (
-          <div className="pointer-events-auto sheet ink-box-soft px-3 py-1 bg-sheet/90 flex items-center gap-3 text-[12px]">
-            <span className="mono text-navy">
-              {formatTime(elapsedSec)} / {formatTime(TOTAL_DURATION_SEC)}
-            </span>
-            <span className="text-ink-2 hidden sm:inline">{beat.sceneTitle}</span>
+      {/* Minimal top-right recording HUD (press H for ultra-clean REC-only indicator) */}
+      <div className="fixed top-2.5 right-2.5 z-[950] pointer-events-auto flex items-center gap-1.5 sheet ink-box px-2 py-1 text-[11.5px]">
+        <span className="inline-flex items-center gap-1 mono font-bold text-red">
+          <span className="w-2 h-2 rounded-full bg-red animate-pulse" />
+          REC {formatSec(totalElapsedMs)} / {formatSec(TOTAL_MS)}
+        </span>
+        {!cleanMode && (
+          <>
             <button
-              onClick={() => setCleanRecordMode(false)}
-              className="underline decoration-dotted text-ink-3 hover:text-ink"
-              title="Show controls (or press H)"
+              onClick={() => setPlaying((p) => !p)}
+              className="mono text-[10px] px-1.5 py-0.5 rounded border border-ink/25 hover:bg-note text-ink"
+              title={playing ? "Pause (Space)" : "Play (Space)"}
             >
-              Show controls
+              {playing ? "Pause" : "Play"}
             </button>
-          </div>
-        ) : (
-          <div className="pointer-events-auto sheet ink-box px-3.5 py-2.5 max-w-3xl w-full bg-sheet/95 flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="stamp text-[10px] text-navy">{beat.sceneTitle}</span>
-              <span className="mono text-[12px] text-ink-2">
-                {formatTime(elapsedSec)} / {formatTime(TOTAL_DURATION_SEC)}
-              </span>
-              <span className="text-[12px] text-ink-3 flex-1 truncate hidden sm:inline">
-                {beat.cueHint}
-              </span>
-              <div className="flex items-center gap-1.5 ml-auto">
-                <button
-                  onClick={() => jumpToBeat(activeBeatIndex - 1)}
-                  className="btn-ink px-2 py-0.5 text-[12px]"
-                  title="Previous beat (Left arrow)"
-                >
-                  Prev
-                </button>
-                <button
-                  onClick={() => {
-                    if (elapsedSec >= TOTAL_DURATION_SEC) {
-                      lastFiredBeatId.current = null;
-                      setElapsedSec(0);
-                      setPlaying(true);
-                    } else {
-                      setPlaying((prev) => !prev);
-                    }
-                  }}
-                  className="btn-ink px-2.5 py-0.5 text-[12px] bg-note"
-                  title="Play or pause (Space)"
-                >
-                  {elapsedSec >= TOTAL_DURATION_SEC ? "Replay" : playing ? "Pause" : "Play"}
-                </button>
-                <button
-                  onClick={() => jumpToBeat(activeBeatIndex + 1)}
-                  className="btn-ink px-2 py-0.5 text-[12px]"
-                  title="Next beat (Right arrow)"
-                >
-                  Next
-                </button>
-                <button
-                  onClick={() => setCleanRecordMode(true)}
-                  className="border border-dashed border-ink/40 hover:border-ink rounded px-2 py-0.5 text-[11.5px] text-ink-2"
-                  title="Minimize director bar while screen recording (press H)"
-                >
-                  Clean Record (H)
-                </button>
-                <button
-                  onClick={onClose}
-                  className="p-1 text-ink-3 hover:text-ink"
-                  aria-label="Exit Demo"
-                  title="Exit Demo (Esc)"
-                >
-                  <Icon name="xmark" />
-                </button>
-              </div>
-            </div>
-
-            {/* Interactive beat progress track */}
-            <div className="flex gap-1 items-center">
-              {DEMO_BEATS.map((item, idx) => {
-                const spanPct = ((item.endSec - item.startSec) / TOTAL_DURATION_SEC) * 100;
-                const fillPct =
-                  elapsedSec >= item.endSec
-                    ? 100
-                    : elapsedSec <= item.startSec
-                      ? 0
-                      : ((elapsedSec - item.startSec) / (item.endSec - item.startSec)) * 100;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => jumpToBeat(idx)}
-                    style={{ width: `${spanPct}%` }}
-                    className="h-2 rounded-full bg-ink/15 overflow-hidden hover:ring-1 hover:ring-navy text-left"
-                    title={`${item.sceneTitle} (${formatTime(item.startSec)})`}
-                    aria-label={`Jump to ${item.sceneTitle}`}
-                  >
-                    <div
-                      className="h-full bg-navy transition-all duration-200"
-                      style={{ width: `${fillPct}%` }}
-                    />
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+            <button
+              onClick={() => jumpTo(Math.max(0, stepIndex - 1))}
+              disabled={stepIndex === 0}
+              className="hidden sm:inline-flex mono text-[10px] px-1.5 py-0.5 rounded border border-ink/25 hover:bg-note disabled:opacity-35 text-ink"
+              title="Previous step"
+            >
+              Prev
+            </button>
+            <button
+              onClick={() => jumpTo(Math.min(DEMO_STEPS.length - 1, stepIndex + 1))}
+              disabled={stepIndex === DEMO_STEPS.length - 1}
+              className="hidden sm:inline-flex mono text-[10px] px-1.5 py-0.5 rounded border border-ink/25 hover:bg-note disabled:opacity-35 text-ink"
+              title="Next step"
+            >
+              Next
+            </button>
+            <button
+              onClick={() => setCleanMode(true)}
+              className="hidden sm:inline-block mono text-[10px] px-1.5 py-0.5 rounded border border-ink/25 hover:bg-note text-ink-2"
+              title="Clean Record Mode (press H to toggle)"
+            >
+              Clean (H)
+            </button>
+            <button
+              onClick={onClose}
+              className="px-1.5 py-0.5 rounded border border-red/40 text-red hover:bg-red/10 mono text-[10px]"
+              title="Exit Demo (Esc)"
+            >
+              Exit
+            </button>
+          </>
         )}
       </div>
+
+      {/* PHASE A: Full-bleed Illustrated Story Card */}
+      {currentStep.kind === "story" && currentStep.storyScene && (
+        <div className="fixed inset-0 z-[910] bg-ink/70 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6 pointer-events-auto">
+          <div className="w-full max-w-2xl sheet ink-box p-4 sm:p-6 flex flex-col gap-3 max-h-[92dvh] overflow-y-auto pb-tour-card">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-ink/30 pb-2">
+              <div className="flex items-center gap-2">
+                <span className="mono text-[10px] font-bold px-2 py-0.5 rounded bg-navy text-sheet">
+                  {currentStep.actLabel}
+                </span>
+                <span className="stamp text-[10.5px] text-red">{currentStep.badge}</span>
+              </div>
+              <span className="mono text-[10.5px] text-ink-3">
+                Scene {stepIndex + 1} / {DEMO_STEPS.length}
+              </span>
+            </div>
+
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="hand text-2xl sm:text-3xl text-ink leading-tight">{currentStep.title}</h3>
+                <p className="text-[14px] sm:text-[15.5px] text-ink-2 mt-1 leading-snug">{currentStep.caption}</p>
+              </div>
+              {currentStep.editorialImage && (
+                <img
+                  src={currentStep.editorialImage}
+                  alt={currentStep.title}
+                  className="hidden sm:block w-16 h-16 rounded-[4px] border border-ink/35 object-cover shrink-0"
+                />
+              )}
+            </div>
+
+            {renderStoryScene(currentStep.storyScene)}
+
+            {!cleanMode && (
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-dashed border-ink/25">
+                <div className="flex gap-1">
+                  {[
+                    { label: "Act 1", idx: 0 },
+                    { label: "Pre-Swap", idx: 3 },
+                    { label: "LP vs Hold", idx: 6 },
+                    { label: "Pay/RWA", idx: 8 },
+                    { label: "Memory", idx: 10 },
+                    { label: "Summary", idx: 13 },
+                  ].map((pill) => (
+                    <button
+                      key={pill.label}
+                      onClick={() => jumpTo(pill.idx)}
+                      className={`mono text-[10px] px-1.5 py-0.5 rounded border ${
+                        stepIndex >= pill.idx && (DEMO_STEPS[pill.idx + 1] ? stepIndex < pill.idx + 3 : true)
+                          ? "border-navy bg-navy text-sheet"
+                          : "border-ink/25 text-ink-3 hover:text-ink"
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="mono text-[10px] text-ink-3">
+                  Auto-playing · press Space to pause or H for clean record
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* PHASE B: SVG Evenodd Spotlight Over Live App + Collision-Free Callout Card */}
+      {currentStep.kind === "spotlight" && (
+        <>
+          <svg
+            className="fixed inset-0 w-full h-full z-[910] pointer-events-none"
+            width={viewport.w}
+            height={viewport.h}
+            aria-hidden
+          >
+            <defs>
+              <mask id={maskId}>
+                <rect x="0" y="0" width={viewport.w} height={viewport.h} fill="white" />
+                {targetRect && (
+                  <rect
+                    x={Math.max(4, targetRect.left - 8)}
+                    y={Math.max(4, targetRect.top - 8)}
+                    width={Math.min(viewport.w - 8, targetRect.width + 16)}
+                    height={Math.min(viewport.h - 8, targetRect.height + 16)}
+                    rx="8"
+                    fill="black"
+                  />
+                )}
+              </mask>
+            </defs>
+            <rect
+              x="0"
+              y="0"
+              width={viewport.w}
+              height={viewport.h}
+              fill="rgba(18, 22, 31, 0.56)"
+              mask={`url(#${maskId})`}
+            />
+            {targetRect && (
+              <rect
+                x={Math.max(4, targetRect.left - 8)}
+                y={Math.max(4, targetRect.top - 8)}
+                width={Math.min(viewport.w - 8, targetRect.width + 16)}
+                height={Math.min(viewport.h - 8, targetRect.height + 16)}
+                rx="8"
+                fill="none"
+                stroke="#fff6c7"
+                strokeWidth="2.5"
+              />
+            )}
+          </svg>
+
+          {/* Compact Callout Card Guaranteed Not to Cover Highlighted Target */}
+          <div
+            className="fixed z-[920] sheet ink-box p-3 sm:p-4 flex flex-col gap-2 pointer-events-auto transition-all duration-300"
+            style={{
+              top: placement ? placement.top : viewport.h - 190,
+              left: placement ? placement.left : Math.max(10, (viewport.w - Math.min(viewport.w - 20, 360)) / 2),
+              width: placement ? placement.width : Math.min(viewport.w - 20, 360),
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="mono text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-navy text-sheet">
+                {currentStep.actLabel}
+              </span>
+              <span className="stamp text-[10px] text-green">{currentStep.badge}</span>
+            </div>
+
+            <div>
+              <h4 className="hand text-xl text-ink leading-tight">{currentStep.title}</h4>
+              <p className="text-[13px] text-ink-2 mt-0.5 leading-snug">{currentStep.caption}</p>
+            </div>
+
+            {currentStep.chatCallout && (
+              <div className="rounded-[3px] border border-dashed border-ink/35 bg-note/75 px-2.5 py-1.5 text-[11.5px] flex flex-col gap-1">
+                <div className="text-navy font-semibold">You: &ldquo;{currentStep.chatCallout.ask}&rdquo;</div>
+                <div className="text-ink-2">WhatIf.sol: {currentStep.chatCallout.reply}</div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }

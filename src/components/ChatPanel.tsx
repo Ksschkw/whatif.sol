@@ -16,6 +16,7 @@ type Props = {
   dials: Record<string, ParamValue>;
   memoryOn: boolean;
   username: string;
+  sandbox?: boolean;
   suggestions: string[];
   registerApi: (api: ChatApi | null) => void;
   onSetDials: (o: { simId: string; params: Record<string, ParamValue>; runTest: boolean }) => void;
@@ -76,28 +77,51 @@ export default function ChatPanel(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sendMessage]);
 
+  const [sandboxNotes, setSandboxNotes] = useState<UIMessage[]>([]);
   const [input, setInput] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
+  const seqRef = useRef(0);
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [messages, status]);
+  }, [messages, sandboxNotes, status]);
 
   function submit(text: string) {
     const t = text.trim();
     if (!t || busy) return;
+    if (props.sandbox) {
+      seqRef.current += 1;
+      const seq = seqRef.current;
+      const userMsg: UIMessage = { id: `sb-u-${seq}`, role: "user", parts: [{ type: "text", text: t }] };
+      const botMsg: UIMessage = {
+        id: `sb-a-${seq}`,
+        role: "assistant",
+        parts: [
+          {
+            type: "text",
+            text: t.startsWith("[test]")
+              ? "Live test completed cleanly in Sandbox. Sign in from the top menu anytime to save lessons to Walrus Memory and unlock AI chat."
+              : "You are in Instant Sandbox mode: all live CoinGecko searches, Solana RPC checks, dials, Blinks, and simulations work right on the Workbench tab. Sign in anytime (or add GROQ_API_KEY) for full conversational AI reasoning & custom bench generation.",
+          },
+        ],
+      };
+      setSandboxNotes((prev) => [...prev, userMsg, botMsg]);
+      setInput("");
+      return;
+    }
     sendMessage({ text: t }, { body: bodyNow() });
     setInput("");
   }
 
-  const onlyGreeting = messages.length <= 1;
+  const shownMessages = props.sandbox ? [...messages, ...sandboxNotes] : messages;
+  const onlyGreeting = shownMessages.length <= 1;
 
   return (
     <section className="flex flex-col flex-1 min-h-0">
       <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4">
-        {messages.map((m) => (
+        {shownMessages.map((m) => (
           <Message key={m.id} m={m} username={props.username} />
         ))}
-        {status === "submitted" && <div className="hand text-ink-3 pulse">Playbook is thinking…</div>}
+        {status === "submitted" && <div className="hand text-ink-3 pulse">WhatIf.sol is thinking…</div>}
         {error && (
           <div className="ink-box-soft border-red text-red px-3 py-2 text-[13px] mono">
             {error.message || "Something went wrong."} <button className="underline ml-2" onClick={() => location.reload()}>reload</button>
@@ -163,7 +187,7 @@ function Message({ m, username }: { m: UIMessage; username: string }) {
   return (
     <div className="self-start max-w-[95%] w-full">
       <div className="flex items-center gap-2 mb-0.5">
-        <span className="hand text-[12px] text-navy">Playbook</span>
+        <span className="hand text-[12px] text-navy">WhatIf.sol</span>
       </div>
       {m.parts.map((part, i) => {
         if (part.type === "text") return part.text.trim() ? <Markdown key={i} text={part.text} /> : null;

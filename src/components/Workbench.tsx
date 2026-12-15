@@ -130,7 +130,7 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
         <SolanaLiveBar key={sim.id} sim={sim} dials={dials} onApplyLiveParams={onApplyLiveParams} />
       )}
       {/* drawing sheet */}
-      <div data-tour="bench" className="group relative flex-1 min-h-[200px] m-2 sm:m-3 mb-2 ink-box overflow-hidden bg-sheet">
+      <div data-tour="bench" className="group relative flex-1 min-h-[210px] sm:min-h-[240px] mx-2 my-1.5 sm:m-3 sm:mb-2 ink-box overflow-hidden bg-sheet">
         <iframe
           ref={frame}
           key={sim.id + (srcDoc ? ":custom" : "")}
@@ -162,7 +162,7 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
       </div>
 
       {/* tactile control deck */}
-      <div data-tour="controls" className="mx-2 sm:mx-3 mb-2 sm:mb-3 sheet ink-box flex max-h-[46%] min-h-[150px]">
+      <div data-tour="controls" className="mx-2 sm:mx-3 mb-2 sm:mb-3 sheet ink-box flex max-h-[42%] sm:max-h-[46%] min-h-[140px]">
         <div className="flex-1 min-w-0 overflow-y-auto px-3 pt-2 pb-3">
           <div className="flex items-center justify-between mb-1">
             <span className="hand text-[15px]">Control panel</span>

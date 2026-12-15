@@ -15,11 +15,14 @@
  * concentration, 24h sell pressure, pool age, and mint/freeze authority into
  * plain-language price impact and rug-risk checks before a swap.
  */
+const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const fmtNum = (v, d = 0) => Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+
 function simulate(p) {
   const tradeUsd = Math.max(10, +p.tradeUsd);
   const liquidityUsd = Math.max(500, +p.liquidityUsd);
-  const top10Pct = D.clamp(+p.top10Pct, 0, 100);
-  const sellPressurePct = D.clamp(+p.sellPressurePct, 0, 100);
+  const top10Pct = clampNum(+p.top10Pct, 0, 100);
+  const sellPressurePct = clampNum(+p.sellPressurePct, 0, 100);
   const poolAgeDays = Math.max(0.1, +p.poolAgeDays);
   const mintRevoked = Boolean(p.mintRevoked);
   const freezeRevoked = Boolean(p.freezeRevoked);
@@ -111,9 +114,9 @@ Bench.init({
       finish(anim.p);
     }
 
-    D.text(`Pre-Swap Check: Swap $${D.fmt(R.tradeUsd)} against $${D.fmt(R.liquidityUsd)} liquidity`, 18, 28, { size: 15 });
+    D.text(`Pre-Swap Check: Swap $${fmtNum(R.tradeUsd)} against $${fmtNum(R.liquidityUsd)} liquidity`, 18, 28, { size: 15 });
     D.text(
-      `Estimated price impact: ${R.slippagePct.toFixed(2)}% (receive ~$${D.fmt(R.effectiveReceiveUsd, 0)}) | Safety risk: ${R.riskScore}/100`,
+      `Estimated price impact: ${R.slippagePct.toFixed(2)}% (receive ~$${fmtNum(R.effectiveReceiveUsd, 0)}) | Safety risk: ${R.riskScore}/100`,
       18,
       48,
       { size: 12, mono: true, color: R.passed ? C.green : C.red },
@@ -137,7 +140,7 @@ Bench.init({
       D.line(bx + 6, waveY + dropPx, bx + bw - 6, waveY + dropPx, { color: C.red, dash: [5, 4], width: 2, single: true });
     }
     D.text("POOL LIQUIDITY", bx + bw / 2, by + 18, { size: 11, mono: true, align: "center", color: C.ink2 });
-    D.text(`$${D.fmt(R.liquidityUsd)}`, bx + bw / 2, by + bh / 2, { size: 17, mono: true, align: "center" });
+    D.text(`$${fmtNum(R.liquidityUsd)}`, bx + bw / 2, by + bh / 2, { size: 17, mono: true, align: "center" });
     D.text(`Slippage: ${(R.slippagePct * prog).toFixed(2)}%`, bx + bw / 2, by + bh + 20, {
       size: 12,
       mono: true,
@@ -213,8 +216,8 @@ Bench.init({
 function finish(p) {
   const s = simulate(p);
   const summary = s.passed
-    ? `$${D.fmt(s.tradeUsd)} swap passes safety check: $${D.fmt(s.liquidityUsd)} liquidity, ${s.slippagePct.toFixed(2)}% slippage, risk score ${s.riskScore}/100.`
-    : `$${D.fmt(s.tradeUsd)} swap flagged high risk (${s.riskScore}/100): ${s.issues.slice(0, 2).join(", ")}.`;
+    ? `$${fmtNum(s.tradeUsd)} swap passes safety check: $${fmtNum(s.liquidityUsd)} liquidity, ${s.slippagePct.toFixed(2)}% slippage, risk score ${s.riskScore}/100.`
+    : `$${fmtNum(s.tradeUsd)} swap flagged high risk (${s.riskScore}/100): ${s.issues.slice(0, 2).join(", ")}.`;
   Bench.result({
     passed: s.passed,
     summary,

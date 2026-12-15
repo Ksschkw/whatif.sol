@@ -1,6 +1,7 @@
 "use client";
 
 import type { UIMessage } from "ai";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SimResult } from "@/lib/protocol";
 import { buildSimDoc } from "@/lib/sim-doc";
@@ -200,10 +201,48 @@ function dialsFromMessages(simId: string, messages: UIMessage[]) {
   return { simId: current, dials };
 }
 
-export default function App() {
-  const [me, setMe] = useState<Me | null>(null);
-  const [threads, setThreads] = useState<ThreadRow[]>([]);
-  const [active, setActive] = useState<{ id: string; messages: UIMessage[] } | null>(null);
+export default function App({ sandbox = false, autoDemo = false }: { sandbox?: boolean; autoDemo?: boolean } = {}) {
+  const [me, setMe] = useState<Me | null>(() =>
+    sandbox
+      ? {
+          user: { id: "guest-sandbox", username: "guest" },
+          memory: { mode: "mock", namespace: "whatif-guest" },
+          model: "WhatIf.sol Sandbox",
+        }
+      : null,
+  );
+  const [threads, setThreads] = useState<ThreadRow[]>(() =>
+    sandbox
+      ? [
+          {
+            id: "sandbox-preswap",
+            title: "Pre-Swap Safety Check",
+            sim_id: SIMS[0].id,
+            memory_on: true,
+            updated_at: "2026-12-15T00:00:00Z",
+          },
+        ]
+      : [],
+  );
+  const [active, setActive] = useState<{ id: string; messages: UIMessage[] } | null>(() =>
+    sandbox
+      ? {
+          id: "sandbox-preswap",
+          messages: [
+            {
+              id: "sandbox-welcome",
+              role: "assistant",
+              parts: [
+                {
+                  type: "text",
+                  text: "Welcome to WhatIf.sol! Search any Solana token above (like bonk or jup), try a scenario, and press the red button -- zero sign-up needed.",
+                },
+              ],
+            },
+          ],
+        }
+      : null,
+  );
   const [simId, setSimId] = useState(SIMS[0].id);
   const [dials, setDials] = useState<Record<string, ParamValue>>(defaultParams(SIMS[0].params));
   const [flashKeys, setFlashKeys] = useState<string[]>([]);
@@ -213,17 +252,17 @@ export default function App() {
   const [memories, setMemories] = useState<MemRow[]>([]);
   const [walrusCount, setWalrusCount] = useState<number | null>(null);
   const [picker, setPicker] = useState(false);
-  const [loading, setLoading] = useState<string | null>("Opening your notebook…");
+  const [loading, setLoading] = useState<string | null>(sandbox ? null : "Opening your notebook…");
   const [settings, setSettings] = useState<SettingsTab | null>(null);
   const [toast, setToast] = useState<{ text: string; newSheet?: boolean } | null>(null);
   const [amnesiaHidden, setAmnesiaHidden] = useState<string | null>(null);
-  const [mobileTab, setMobileTab] = useState<"chat" | "bench">("chat");
+  const [mobileTab, setMobileTab] = useState<"chat" | "bench">(sandbox || autoDemo ? "bench" : "chat");
   const [drawer, setDrawer] = useState(false);
   const [customSims, setCustomSims] = useState<SimDef[]>([]);
   const [codes, setCodes] = useState<Record<string, { code: string; version: number }>>({});
   const [simBusy, setSimBusy] = useState<string | null>(null);
   const [tour, setTour] = useState(false);
-  const [showDemo, setShowDemo] = useState(false);
+  const [showDemo, setShowDemo] = useState(Boolean(autoDemo));
   const chatApi = useRef<ChatApi | null>(null);
   const pendingTests = useRef<{ text: string; body: ChatBody }[]>([]);
   const booted = useRef(false);
@@ -318,17 +357,18 @@ export default function App() {
 
   // ---------------------------------------------------------------- first-run walkthrough
   useEffect(() => {
-    if (!me || !active || loading || picker || readLS("pb-tour", "") === "done") return;
+    if (sandbox || autoDemo || showDemo || !me || !active || loading || picker || readLS("pb-tour", "") === "done") return;
     const t = setTimeout(() => setTour(true), 900);
     return () => clearTimeout(t);
-  }, [me, active, loading, picker]);
+  }, [sandbox, autoDemo, showDemo, me, active, loading, picker]);
 
   // ---------------------------------------------------------------- boot
   useEffect(() => {
     if (booted.current) return; // dev StrictMode runs effects twice
     booted.current = true;
-    setMemoryOn(readLS("pb-memory", "on") === "on");
-    setTheme(readLS("pb-theme", "light") === "dark" ? "dark" : "light");
+    const savedTheme = readLS("pb-theme", "light") === "dark" ? "dark" : "light";
+    document.documentElement.dataset.theme = savedTheme;
+    if (sandbox) return;
     (async () => {
       const [meRes, thRes, simRes] = await Promise.all([
         fetch("/api/auth/me").then((r) => r.json()),
@@ -371,6 +411,12 @@ export default function App() {
   }, []);
 
   async function openThread(id: string) {
+    if (sandbox) {
+      const target = threads.find((t) => t.id === id);
+      if (target) switchBench(target.sim_id);
+      setDrawer(false);
+      return;
+    }
     setLoading("Opening sheet…");
     const r = await fetch(`/api/threads/${id}`).then((r) => r.json());
     if (!r.thread) {
@@ -381,6 +427,7 @@ export default function App() {
     const d = dialsFromMessages(r.thread.sim_id, messages);
     setSimId(d.simId);
     setDials(d.dials);
+    if (d.simId.startsWith("solana_")) setMobileTab("bench");
     setActive({ id, messages });
     setLoading(null);
     setDrawer(false);
@@ -389,6 +436,25 @@ export default function App() {
   async function newSheet(nextSim: string) {
     setPicker(false);
     setDrawer(false);
+    if (sandbox) {
+      const s = getSim(nextSim) ?? SIMS[0];
+      const nextId = `sandbox-${nextSim}-${Date.now()}`;
+      setSimId(s.id);
+      setDials(defaultParams(s.params));
+      setThreads((prev) => [{ id: nextId, title: s.name, sim_id: s.id, memory_on: memoryOn, updated_at: new Date().toISOString() }, ...prev]);
+      setActive({
+        id: nextId,
+        messages: [
+          {
+            id: `sb-msg-${Date.now()}`,
+            role: "assistant",
+            parts: [{ type: "text", text: `Opened ${s.name}. Load live CoinGecko data or test a scenario right on the Workbench.` }],
+          },
+        ],
+      });
+      setMobileTab("bench");
+      return;
+    }
     setLoading(memoryOn ? "Recalling what I know about you from Walrus Memory…" : "Fresh sheet, no memory…");
     try {
       const { thread } = await fetch("/api/threads", {
@@ -451,7 +517,7 @@ export default function App() {
   // ---------------------------------------------------------------- test results -> memory -> chat
   async function onResult(result: SimResult, params: Record<string, ParamValue>) {
     let memoryNote: string | undefined;
-    if (memoryOn) {
+    if (memoryOn && !sandbox) {
       try {
         const r = await fetch("/api/memories", {
           method: "POST",
@@ -502,31 +568,40 @@ export default function App() {
   return (
     <div className="graph-paper h-dvh w-full overflow-hidden flex flex-col">
       <SketchDefs />
-      {/* top bar: kept to the essentials so it fits a phone */}
-      <header className="sheet border-b-[1.5px] border-ink flex items-center gap-2 sm:gap-3 px-2 sm:px-3 h-14 shrink-0 relative z-20">
-        <button data-tour="menu" className="lg:hidden btn-ink w-9 h-8 flex items-center justify-center shrink-0" onClick={() => setDrawer(!drawer)} aria-label="Menu">
+      {/* top bar: stays compact and crisp on 390px mobile */}
+      <header className="sheet border-b-[1.5px] border-ink flex items-center gap-1.5 sm:gap-3 px-2 sm:px-3 h-14 shrink-0 relative z-20">
+        <button data-tour="menu" className="lg:hidden btn-ink w-8 h-8 flex items-center justify-center shrink-0" onClick={() => setDrawer(!drawer)} aria-label="Menu">
           <Icon name="bars" />
         </button>
-        <button onClick={() => setSettings("about")} className="flex items-center gap-2 min-w-0 group" title="About WhatIf.sol and settings">
-          <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-7 h-7 rounded-[4px] border border-ink/30 shrink-0" />
-          <span className="hand text-[22px] sm:text-2xl leading-none">WhatIf.sol</span>
+        <button onClick={() => setSettings("about")} className="flex items-center gap-1.5 sm:gap-2 min-w-0 group shrink-0" title="About WhatIf.sol and settings">
+          <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-6 h-6 sm:w-7 sm:h-7 rounded-[4px] border border-ink/30 shrink-0" />
+          <span className="hand text-[19px] sm:text-2xl leading-none">WhatIf.sol</span>
         </button>
         <div className="hidden md:flex items-center gap-2 ml-2 pl-3 border-l border-ink/20 min-w-0">
           <BenchIcon simId={sim.id} size={26} className="text-ink shrink-0" />
           <span className="hand text-[15px] truncate">{sim.name}</span>
         </div>
-        <div className="flex-1" />
+        <div className="flex-1 min-w-0" />
+        {sandbox && (
+          <Link
+            href="/#start"
+            className="hidden sm:inline-flex btn-ink px-2.5 py-1 text-[12px] shrink-0"
+            title="Sign in to sync Walrus Memory"
+          >
+            Sign in
+          </Link>
+        )}
         <button
           onClick={() => setShowDemo(true)}
-          className="btn-ink px-2.5 py-1 text-[12.5px] bg-note text-navy flex items-center gap-1.5 shrink-0"
-          title="Play interactive 2:45 animated demo"
+          className="btn-ink px-2 sm:px-2.5 py-1 text-[12px] sm:text-[12.5px] bg-note text-navy flex items-center gap-1 shrink-0"
+          title="Play zero-click animated demo"
         >
           <Icon name="bolt" className="text-red" />
-          <span className="hidden sm:inline">Watch 2:45 Demo</span>
+          <span className="hidden sm:inline">Watch 2:30 Demo</span>
           <span className="sm:hidden">Demo</span>
         </button>
-        <button onClick={() => setTour(true)} className="w-8 h-8 flex items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-note shrink-0" title="How to use WhatIf.sol" aria-label="Show the walkthrough">
-          <Icon name="circle-question" size={20} />
+        <button onClick={() => setTour(true)} className="hidden min-[420px]:flex w-8 h-8 items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-note shrink-0" title="How to use WhatIf.sol" aria-label="Show the walkthrough">
+          <Icon name="circle-question" size={18} />
         </button>
         <MemorySwitch on={memoryOn} onToggle={toggleMemory} mode={me?.memory.mode} />
         <button onClick={() => setSettings("about")} className="hidden sm:flex w-8 h-8 items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-note shrink-0" title="Settings" aria-label="Settings">
@@ -630,6 +705,7 @@ export default function App() {
                 dials={dials}
                 memoryOn={memoryOn}
                 username={me.user.username}
+                sandbox={sandbox}
                 suggestions={SUGGESTIONS[simId] ?? (sim.custom ? CUSTOM_SUGGESTIONS : [])}
                 registerApi={(api) => {
                   chatApi.current = api;
@@ -689,6 +765,7 @@ export default function App() {
           mode="app"
           onClose={() => setShowDemo(false)}
           onSwitchBench={(nextId) => switchBench(nextId)}
+          onSwitchMobileTab={(tab) => setMobileTab(tab)}
           onApplyDials={(targetSimId, params, runTest) =>
             applyDials({ simId: targetSimId, params, runTest: Boolean(runTest) })
           }

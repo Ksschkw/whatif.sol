@@ -81,9 +81,10 @@ const DATABASE_URL = process.env.DATABASE_URL;
 
 const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
 let schemaReady: Promise<void> | null = null;
+let pgDisabled = false;
 
-function ensureSchema() {
-  if (!sql) return Promise.resolve();
+async function ensureSchema() {
+  if (!sql || pgDisabled) return;
   schemaReady ??= (async () => {
     await sql`CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -138,7 +139,34 @@ function ensureSchema() {
     await sql`CREATE INDEX IF NOT EXISTS threads_user_idx ON threads(user_id, updated_at DESC)`;
     await sql`CREATE INDEX IF NOT EXISTS memlog_user_idx ON memlog(user_id, created_at DESC)`;
   })();
-  return schemaReady;
+  try {
+    await schemaReady;
+  } catch (err) {
+    schemaReady = null;
+    throw err;
+  }
+}
+
+async function withBackend<T>(
+  pgFn: (client: NonNullable<typeof sql>) => Promise<T>,
+  fileFn: () => Promise<T>,
+): Promise<T> {
+  if (sql && !pgDisabled) {
+    try {
+      await ensureSchema();
+      return await pgFn(sql);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/fetch failed|ECONN|ENOTFOUND|database|timeout|invalid.*url|connection/i.test(msg)) {
+        console.warn("[db] Postgres unreachable, falling back to local/tmp file store:", msg);
+        pgDisabled = true;
+        schemaReady = null;
+        return await fileFn();
+      }
+      throw err;
+    }
+  }
+  return await fileFn();
 }
 
 function iso<T extends Record<string, unknown>>(row: T): T {
@@ -191,106 +219,118 @@ export const db = {
 
   /** Returns false if the address was already on the list. */
   async addSubscriber(email: string, source: string, userId: string | null): Promise<boolean> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`INSERT INTO subscribers (email, source, user_id) VALUES (${email}, ${source}, ${userId})
-        ON CONFLICT (email) DO NOTHING RETURNING email`;
-      return rows.length > 0;
-    }
-    return withFile((t) => {
-      t.subscribers ??= [];
-      if (t.subscribers.some((x) => x.email === email)) return false;
-      t.subscribers.push({ email, source, user_id: userId, created_at: now() });
-      return true;
-    }, true);
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`INSERT INTO subscribers (email, source, user_id) VALUES (${email}, ${source}, ${userId})
+          ON CONFLICT (email) DO NOTHING RETURNING email`;
+        return rows.length > 0;
+      },
+      () =>
+        withFile((t) => {
+          t.subscribers ??= [];
+          if (t.subscribers.some((x) => x.email === email)) return false;
+          t.subscribers.push({ email, source, user_id: userId, created_at: now() });
+          return true;
+        }, true),
+    );
   },
 
   async getUserByName(username: string): Promise<User | null> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`SELECT * FROM users WHERE username = ${username}`;
-      return rows[0] ? iso(rows[0] as User) : null;
-    }
-    return withFile((t) => t.users.find((u) => u.username === username) ?? null);
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`SELECT * FROM users WHERE username = ${username}`;
+        return rows[0] ? iso(rows[0] as User) : null;
+      },
+      () => withFile((t) => t.users.find((u) => u.username === username) ?? null),
+    );
   },
 
   async getUser(id: string): Promise<User | null> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`SELECT * FROM users WHERE id = ${id}`;
-      return rows[0] ? iso(rows[0] as User) : null;
-    }
-    return withFile((t) => t.users.find((u) => u.id === id) ?? null);
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`SELECT * FROM users WHERE id = ${id}`;
+        return rows[0] ? iso(rows[0] as User) : null;
+      },
+      () => withFile((t) => t.users.find((u) => u.id === id) ?? null),
+    );
   },
 
   async createUser(u: Omit<User, "created_at">): Promise<User> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`INSERT INTO users (id, username, pass_hash, memwal_account_id, memwal_key_enc)
-        VALUES (${u.id}, ${u.username}, ${u.pass_hash}, ${u.memwal_account_id}, ${u.memwal_key_enc})
-        RETURNING *`;
-      return iso(rows[0] as User);
-    }
-    return withFile((t) => {
-      const user = { ...u, created_at: now() };
-      t.users.push(user);
-      return user;
-    }, true);
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`INSERT INTO users (id, username, pass_hash, memwal_account_id, memwal_key_enc)
+          VALUES (${u.id}, ${u.username}, ${u.pass_hash}, ${u.memwal_account_id}, ${u.memwal_key_enc})
+          RETURNING *`;
+        return iso(rows[0] as User);
+      },
+      () =>
+        withFile((t) => {
+          const user = { ...u, created_at: now() };
+          t.users.push(user);
+          return user;
+        }, true),
+    );
   },
 
   async updateUserMemwal(id: string, accountId: string | null, keyEnc: string | null) {
-    if (sql) {
-      await ensureSchema();
-      await sql`UPDATE users SET memwal_account_id = ${accountId}, memwal_key_enc = ${keyEnc} WHERE id = ${id}`;
-      return;
-    }
-    await withFile((t) => {
-      const u = t.users.find((x) => x.id === id);
-      if (u) {
-        u.memwal_account_id = accountId;
-        u.memwal_key_enc = keyEnc;
-      }
-    }, true);
+    await withBackend(
+      async (pg) => {
+        await pg`UPDATE users SET memwal_account_id = ${accountId}, memwal_key_enc = ${keyEnc} WHERE id = ${id}`;
+      },
+      () =>
+        withFile((t) => {
+          const u = t.users.find((x) => x.id === id);
+          if (u) {
+            u.memwal_account_id = accountId;
+            u.memwal_key_enc = keyEnc;
+          }
+        }, true),
+    );
   },
 
   async listThreads(userId: string): Promise<Omit<Thread, "messages">[]> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`SELECT id, user_id, title, sim_id, memory_on, created_at, updated_at
-        FROM threads WHERE user_id = ${userId} ORDER BY updated_at DESC LIMIT 100`;
-      return rows.map((r) => iso(r as Thread));
-    }
-    return withFile((t) =>
-      t.threads
-        .filter((x) => x.user_id === userId)
-        .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        .map(({ messages, ...rest }) => rest),
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`SELECT id, user_id, title, sim_id, memory_on, created_at, updated_at
+          FROM threads WHERE user_id = ${userId} ORDER BY updated_at DESC LIMIT 100`;
+        return rows.map((r) => iso(r as Thread));
+      },
+      () =>
+        withFile((t) =>
+          t.threads
+            .filter((x) => x.user_id === userId)
+            .sort((a, b) => b.updated_at.localeCompare(a.updated_at))
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            .map(({ messages, ...rest }) => rest),
+        ),
     );
   },
 
   async getThread(userId: string, id: string): Promise<Thread | null> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`SELECT * FROM threads WHERE id = ${id} AND user_id = ${userId}`;
-      return rows[0] ? iso(rows[0] as Thread) : null;
-    }
-    return withFile((t) => t.threads.find((x) => x.id === id && x.user_id === userId) ?? null);
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`SELECT * FROM threads WHERE id = ${id} AND user_id = ${userId}`;
+        return rows[0] ? iso(rows[0] as Thread) : null;
+      },
+      () => withFile((t) => t.threads.find((x) => x.id === id && x.user_id === userId) ?? null),
+    );
   },
 
   async createThread(th: Omit<Thread, "created_at" | "updated_at">): Promise<Thread> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`INSERT INTO threads (id, user_id, title, sim_id, memory_on, messages)
-        VALUES (${th.id}, ${th.user_id}, ${th.title}, ${th.sim_id}, ${th.memory_on}, ${JSON.stringify(th.messages)}::jsonb)
-        RETURNING *`;
-      return iso(rows[0] as Thread);
-    }
-    return withFile((t) => {
-      const thread = { ...th, created_at: now(), updated_at: now() };
-      t.threads.push(thread);
-      return thread;
-    }, true);
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`INSERT INTO threads (id, user_id, title, sim_id, memory_on, messages)
+          VALUES (${th.id}, ${th.user_id}, ${th.title}, ${th.sim_id}, ${th.memory_on}, ${JSON.stringify(th.messages)}::jsonb)
+          RETURNING *`;
+        return iso(rows[0] as Thread);
+      },
+      () =>
+        withFile((t) => {
+          const thread = { ...th, created_at: now(), updated_at: now() };
+          t.threads.push(thread);
+          return thread;
+        }, true),
+    );
   },
 
   async updateThread(
@@ -298,136 +338,153 @@ export const db = {
     id: string,
     patch: Partial<Pick<Thread, "title" | "sim_id" | "memory_on" | "messages">>,
   ) {
-    if (sql) {
-      await ensureSchema();
-      const cur = await this.getThread(userId, id);
-      if (!cur) return;
-      const next = { ...cur, ...patch };
-      await sql`UPDATE threads SET title = ${next.title}, sim_id = ${next.sim_id}, memory_on = ${next.memory_on},
-        messages = ${JSON.stringify(next.messages)}::jsonb, updated_at = now()
-        WHERE id = ${id} AND user_id = ${userId}`;
-      return;
-    }
-    await withFile((t) => {
-      const th = t.threads.find((x) => x.id === id && x.user_id === userId);
-      if (th) Object.assign(th, patch, { updated_at: now() });
-    }, true);
+    await withBackend(
+      async (pg) => {
+        const curRows = await pg`SELECT * FROM threads WHERE id = ${id} AND user_id = ${userId}`;
+        const cur = curRows[0] ? iso(curRows[0] as Thread) : null;
+        if (!cur) return;
+        const next = { ...cur, ...patch };
+        await pg`UPDATE threads SET title = ${next.title}, sim_id = ${next.sim_id}, memory_on = ${next.memory_on},
+          messages = ${JSON.stringify(next.messages)}::jsonb, updated_at = now()
+          WHERE id = ${id} AND user_id = ${userId}`;
+      },
+      () =>
+        withFile((t) => {
+          const th = t.threads.find((x) => x.id === id && x.user_id === userId);
+          if (th) Object.assign(th, patch, { updated_at: now() });
+        }, true),
+    );
   },
 
   async deleteThread(userId: string, id: string) {
-    if (sql) {
-      await ensureSchema();
-      await sql`DELETE FROM threads WHERE id = ${id} AND user_id = ${userId}`;
-      return;
-    }
-    await withFile((t) => {
-      t.threads = t.threads.filter((x) => !(x.id === id && x.user_id === userId));
-    }, true);
+    await withBackend(
+      async (pg) => {
+        await pg`DELETE FROM threads WHERE id = ${id} AND user_id = ${userId}`;
+      },
+      () =>
+        withFile((t) => {
+          t.threads = t.threads.filter((x) => !(x.id === id && x.user_id === userId));
+        }, true),
+    );
   },
 
   async addMemLog(m: Omit<MemLog, "created_at">): Promise<MemLog> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`INSERT INTO memlog (id, user_id, kind, sim_id, text, job_id, blob_id, status, source)
-        VALUES (${m.id}, ${m.user_id}, ${m.kind}, ${m.sim_id}, ${m.text}, ${m.job_id}, ${m.blob_id}, ${m.status}, ${m.source})
-        RETURNING *`;
-      return iso(rows[0] as MemLog);
-    }
-    return withFile((t) => {
-      const row = { ...m, created_at: now() };
-      t.memlog.push(row);
-      return row;
-    }, true);
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`INSERT INTO memlog (id, user_id, kind, sim_id, text, job_id, blob_id, status, source)
+          VALUES (${m.id}, ${m.user_id}, ${m.kind}, ${m.sim_id}, ${m.text}, ${m.job_id}, ${m.blob_id}, ${m.status}, ${m.source})
+          RETURNING *`;
+        return iso(rows[0] as MemLog);
+      },
+      () =>
+        withFile((t) => {
+          const row = { ...m, created_at: now() };
+          t.memlog.push(row);
+          return row;
+        }, true),
+    );
   },
 
   async updateMemLog(id: string, patch: Partial<Pick<MemLog, "status" | "blob_id" | "job_id">>) {
-    if (sql) {
-      await ensureSchema();
-      await sql`UPDATE memlog SET
-        status = COALESCE(${patch.status ?? null}, status),
-        blob_id = COALESCE(${patch.blob_id ?? null}, blob_id),
-        job_id = COALESCE(${patch.job_id ?? null}, job_id)
-        WHERE id = ${id}`;
-      return;
-    }
-    await withFile((t) => {
-      const row = t.memlog.find((x) => x.id === id);
-      if (row) Object.assign(row, Object.fromEntries(Object.entries(patch).filter(([, v]) => v != null)));
-    }, true);
+    await withBackend(
+      async (pg) => {
+        await pg`UPDATE memlog SET
+          status = COALESCE(${patch.status ?? null}, status),
+          blob_id = COALESCE(${patch.blob_id ?? null}, blob_id),
+          job_id = COALESCE(${patch.job_id ?? null}, job_id)
+          WHERE id = ${id}`;
+      },
+      () =>
+        withFile((t) => {
+          const row = t.memlog.find((x) => x.id === id);
+          if (row) Object.assign(row, Object.fromEntries(Object.entries(patch).filter(([, v]) => v != null)));
+        }, true),
+    );
   },
 
   async listMemLog(userId: string, limit = 200): Promise<MemLog[]> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`SELECT * FROM memlog WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT ${limit}`;
-      return rows.map((r) => iso(r as MemLog));
-    }
-    return withFile((t) =>
-      t.memlog
-        .filter((x) => x.user_id === userId)
-        .sort((a, b) => b.created_at.localeCompare(a.created_at))
-        .slice(0, limit),
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`SELECT * FROM memlog WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT ${limit}`;
+        return rows.map((r) => iso(r as MemLog));
+      },
+      () =>
+        withFile((t) =>
+          t.memlog
+            .filter((x) => x.user_id === userId)
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+            .slice(0, limit),
+        ),
     );
   },
 
   async createCustomSim(s: Omit<CustomSim, "created_at" | "version">): Promise<CustomSim> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`INSERT INTO custom_sims (id, user_id, title, description, html, brief, prompt, code, params)
-        VALUES (${s.id}, ${s.user_id}, ${s.title}, ${s.description}, '', ${s.brief}, ${s.prompt}, ${s.code}, ${JSON.stringify(s.params)}::jsonb)
-        RETURNING id, user_id, title, description, brief, prompt, code, params, version, created_at`;
-      return iso(rows[0] as CustomSim);
-    }
-    return withFile((t) => {
-      const row = { ...s, version: 1, created_at: now() };
-      t.custom_sims.push(row);
-      return row;
-    }, true);
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`INSERT INTO custom_sims (id, user_id, title, description, html, brief, prompt, code, params)
+          VALUES (${s.id}, ${s.user_id}, ${s.title}, ${s.description}, '', ${s.brief}, ${s.prompt}, ${s.code}, ${JSON.stringify(s.params)}::jsonb)
+          RETURNING id, user_id, title, description, brief, prompt, code, params, version, created_at`;
+        return iso(rows[0] as CustomSim);
+      },
+      () =>
+        withFile((t) => {
+          const row = { ...s, version: 1, created_at: now() };
+          t.custom_sims.push(row);
+          return row;
+        }, true),
+    );
   },
 
   async updateCustomSim(userId: string, id: string, patch: Partial<Pick<CustomSim, "title" | "description" | "brief" | "code" | "params">>) {
-    if (sql) {
-      await ensureSchema();
-      const cur = await this.getCustomSim(userId, id);
-      if (!cur) return null;
-      const n = { ...cur, ...patch };
-      const rows = await sql`UPDATE custom_sims SET title = ${n.title}, description = ${n.description}, brief = ${n.brief},
-          code = ${n.code}, params = ${JSON.stringify(n.params)}::jsonb, version = version + 1
-        WHERE id = ${id} AND user_id = ${userId}
-        RETURNING id, user_id, title, description, brief, prompt, code, params, version, created_at`;
-      return rows[0] ? iso(rows[0] as CustomSim) : null;
-    }
-    return withFile((t) => {
-      const row = t.custom_sims.find((x) => x.id === id && x.user_id === userId);
-      if (!row) return null;
-      Object.assign(row, patch, { version: (row.version ?? 1) + 1 });
-      return row;
-    }, true);
+    return withBackend(
+      async (pg) => {
+        const curRows = await pg`SELECT id, user_id, title, description, brief, prompt, code, params, version, created_at
+          FROM custom_sims WHERE id = ${id} AND user_id = ${userId}`;
+        const cur = curRows[0] ? iso(curRows[0] as CustomSim) : null;
+        if (!cur) return null;
+        const n = { ...cur, ...patch };
+        const rows = await pg`UPDATE custom_sims SET title = ${n.title}, description = ${n.description}, brief = ${n.brief},
+            code = ${n.code}, params = ${JSON.stringify(n.params)}::jsonb, version = version + 1
+          WHERE id = ${id} AND user_id = ${userId}
+          RETURNING id, user_id, title, description, brief, prompt, code, params, version, created_at`;
+        return rows[0] ? iso(rows[0] as CustomSim) : null;
+      },
+      () =>
+        withFile((t) => {
+          const row = t.custom_sims.find((x) => x.id === id && x.user_id === userId);
+          if (!row) return null;
+          Object.assign(row, patch, { version: (row.version ?? 1) + 1 });
+          return row;
+        }, true),
+    );
   },
 
   async getCustomSim(userId: string, id: string): Promise<CustomSim | null> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`SELECT id, user_id, title, description, brief, prompt, code, params, version, created_at
-        FROM custom_sims WHERE id = ${id} AND user_id = ${userId}`;
-      return rows[0] ? iso(rows[0] as CustomSim) : null;
-    }
-    return withFile((t) => t.custom_sims.find((x) => x.id === id && x.user_id === userId) ?? null);
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`SELECT id, user_id, title, description, brief, prompt, code, params, version, created_at
+          FROM custom_sims WHERE id = ${id} AND user_id = ${userId}`;
+        return rows[0] ? iso(rows[0] as CustomSim) : null;
+      },
+      () => withFile((t) => t.custom_sims.find((x) => x.id === id && x.user_id === userId) ?? null),
+    );
   },
 
   async listCustomSims(userId: string): Promise<Omit<CustomSim, "code">[]> {
-    if (sql) {
-      await ensureSchema();
-      const rows = await sql`SELECT id, user_id, title, description, brief, prompt, params, version, created_at
-        FROM custom_sims WHERE user_id = ${userId} ORDER BY created_at DESC`;
-      return rows.map((r) => iso(r as CustomSim));
-    }
-    return withFile((t) =>
-      t.custom_sims
-        .filter((x) => x.user_id === userId)
-        .sort((a, b) => b.created_at.localeCompare(a.created_at))
-        // eslint-disable-next-line @typescript-eslint/no-unused-vars
-        .map(({ code, ...rest }) => rest),
+    return withBackend(
+      async (pg) => {
+        const rows = await pg`SELECT id, user_id, title, description, brief, prompt, params, version, created_at
+          FROM custom_sims WHERE user_id = ${userId} ORDER BY created_at DESC`;
+        return rows.map((r) => iso(r as CustomSim));
+      },
+      () =>
+        withFile((t) =>
+          t.custom_sims
+            .filter((x) => x.user_id === userId)
+            .sort((a, b) => b.created_at.localeCompare(a.created_at))
+            // eslint-disable-next-line @typescript-eslint/no-unused-vars
+            .map(({ code, ...rest }) => rest),
+        ),
     );
   },
 };

@@ -15,6 +15,8 @@
  * (checking liquidity & slippage before USDC settlement) or balancing volatile tokens
  * with tokenized stocks/commodities (RWAs).
  */
+const clampNum = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const fmtNum = (v, d = 0) => Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
 const FALLBACK_FX_USD = { EUR: 1.08, GBP: 1.27, CAD: 0.72, AUD: 0.65, MYR: 0.22, NGN: 0.00063, PHP: 0.017 };
 
 function simulate(p) {
@@ -36,9 +38,9 @@ function simulate(p) {
   }
 
   const portfolioUsd = Math.max(100, +p.portfolioUsd);
-  const rwaSharePct = D.clamp(+p.rwaSharePct, 0, 100);
-  const cryptoShockPct = D.clamp(+p.cryptoShockPct, -80, 100);
-  const rwaMovePct = D.clamp(+p.rwaMovePct, -30, 50);
+  const rwaSharePct = clampNum(+p.rwaSharePct, 0, 100);
+  const cryptoShockPct = clampNum(+p.cryptoShockPct, -80, 100);
+  const rwaMovePct = clampNum(+p.rwaMovePct, -30, 50);
   const rwaUsd = portfolioUsd * (rwaSharePct / 100) * (1 + rwaMovePct / 100);
   const cryptoUsd = portfolioUsd * (1 - rwaSharePct / 100) * Math.max(0.05, 1 + cryptoShockPct / 100);
   const endUsd = rwaUsd + cryptoUsd;
@@ -55,13 +57,13 @@ function publish(p) {
   if (R.mode === "pay") {
     Bench.metrics({
       stressRatio: Math.min(1.5, R.slippagePct / Math.max(0.2, R.maxSlippagePct)),
-      label: `Merchant gets $${D.fmt(R.settlementUsdc, 2)} USDC | Slippage ${R.slippagePct.toFixed(2)}% (max ${R.maxSlippagePct}%)`,
+      label: `Merchant gets $${fmtNum(R.settlementUsdc, 2)} USDC | Slippage ${R.slippagePct.toFixed(2)}% (max ${R.maxSlippagePct}%)`,
       values: { settlementUsdc: Number(R.settlementUsdc.toFixed(2)), slippagePct: Number(R.slippagePct.toFixed(2)) },
     });
   } else {
     Bench.metrics({
       stressRatio: Math.min(1.5, Math.max(0, R.drawdownPct) / 20),
-      label: `Ending portfolio $${D.fmt(R.endUsd, 0)} (drawdown ${R.drawdownPct.toFixed(1)}%)`,
+      label: `Ending portfolio $${fmtNum(R.endUsd, 0)} (drawdown ${R.drawdownPct.toFixed(1)}%)`,
       values: { endUsd: Math.round(R.endUsd), drawdownPct: Number(R.drawdownPct.toFixed(1)) },
     });
   }
@@ -104,14 +106,14 @@ Bench.init({
     }
 
     if (R.mode === "pay") {
-      D.text(`Pay With Any Token: ${D.fmt(R.merchantAmount)} ${R.currency} checkout -> $${D.fmt(R.settlementUsdc, 2)} USDC settlement`, 18, 28, { size: 14 });
-      D.text(`Pool depth: $${D.fmt(R.poolLiquidityUsd)} | Swap slippage: ${R.slippagePct.toFixed(2)}% | Extra fee: $${D.fmt(R.swapCostUsd, 2)}`, 18, 48, { size: 12, mono: true, color: C.ink2 });
+      D.text(`Pay With Any Token: ${fmtNum(R.merchantAmount)} ${R.currency} checkout -> $${fmtNum(R.settlementUsdc, 2)} USDC settlement`, 18, 28, { size: 14 });
+      D.text(`Pool depth: $${fmtNum(R.poolLiquidityUsd)} | Swap slippage: ${R.slippagePct.toFixed(2)}% | Extra fee: $${fmtNum(R.swapCostUsd, 2)}`, 18, 48, { size: 12, mono: true, color: C.ink2 });
 
       const y = 105, boxW = Math.min(170, (W - 110) / 3), boxH = 110;
       const x1 = 30, x2 = x1 + boxW + 28, x3 = x2 + boxW + 28;
       D.rect(x1, y, boxW, boxH, { seed: 1, fill: C.blue, fillAlpha: 0.08 });
       D.text("CUSTOMER PAYS", x1 + boxW / 2, y + 24, { size: 11, mono: true, align: "center", color: C.ink2 });
-      D.text(`$${D.fmt(R.customerPaysUsd, 2)}`, x1 + boxW / 2, y + 60, { size: 18, mono: true, align: "center" });
+      D.text(`$${fmtNum(R.customerPaysUsd, 2)}`, x1 + boxW / 2, y + 60, { size: 18, mono: true, align: "center" });
       D.text("in long-tail SPL", x1 + boxW / 2, y + 86, { size: 11, align: "center", color: C.ink3 });
 
       D.line(x1 + boxW + 4, y + boxH / 2, x2 - 4, y + boxH / 2, { width: 2 });
@@ -123,14 +125,14 @@ Bench.init({
       D.line(x2 + boxW + 4, y + boxH / 2, x3 - 4, y + boxH / 2, { width: 2 });
       D.rect(x3, y, boxW, boxH, { seed: 3, fill: C.green, fillAlpha: 0.08 });
       D.text("MERCHANT RECEIVES", x3 + boxW / 2, y + 24, { size: 11, mono: true, align: "center", color: C.ink2 });
-      D.text(`$${D.fmt(R.settlementUsdc, 2)}`, x3 + boxW / 2, y + 60, { size: 18, mono: true, align: "center", color: C.green });
+      D.text(`$${fmtNum(R.settlementUsdc, 2)}`, x3 + boxW / 2, y + 60, { size: 18, mono: true, align: "center", color: C.green });
       D.text("settled in USDC", x3 + boxW / 2, y + 86, { size: 11, align: "center", color: C.ink3 });
 
       if (anim && anim.done) {
         D.stamp(R.passed ? "SETTLED CLEANLY" : "LOW LIQUIDITY", W * 0.5, y + boxH + 46, R.passed ? C.green : C.red);
       }
     } else {
-      D.text(`RWA Hedge Test: $${D.fmt(R.portfolioUsd)} (${R.rwaSharePct}% Tokenized Stocks/Treasuries, ${100 - R.rwaSharePct}% Crypto)`, 18, 28, { size: 13.5 });
+      D.text(`RWA Hedge Test: $${fmtNum(R.portfolioUsd)} (${R.rwaSharePct}% Tokenized Stocks/Treasuries, ${100 - R.rwaSharePct}% Crypto)`, 18, 28, { size: 13.5 });
       D.text(`Crypto shock: ${R.cryptoShockPct}% | RWA move: ${R.rwaMovePct >= 0 ? "+" : ""}${R.rwaMovePct}% | Drawdown: ${R.drawdownPct.toFixed(1)}%`, 18, 48, { size: 12, mono: true, color: R.passed ? C.green : C.red });
 
       const gx = 56, gyTop = 86, gw = Math.max(250, W - gx - 34), gh = Math.max(130, H - 175), gy = gyTop + gh;
@@ -148,7 +150,7 @@ Bench.init({
         const cx = gx + slot * (idx + 0.5) - bw / 2;
         const bh = Math.max(2, (it.v / maxV) * gh);
         D.rect(cx, gy - bh, bw, bh, { seed: 30 + idx, color: it.c, fill: it.c, fillAlpha: 0.28 });
-        D.text(`$${D.fmt(it.v, 0)}`, cx + bw / 2, gy - bh - 6, { size: 11, mono: true, align: "center", color: it.c });
+        D.text(`$${fmtNum(it.v, 0)}`, cx + bw / 2, gy - bh - 6, { size: 11, mono: true, align: "center", color: it.c });
         D.text(it.label, cx + bw / 2, gy + 16, { size: 11.5, align: "center" });
       });
       if (anim && anim.done) {
@@ -163,8 +165,8 @@ function finish(p) {
   const s = simulate(p);
   if (s.mode === "pay") {
     const summary = s.passed
-      ? `Pay ${D.fmt(s.merchantAmount)} ${s.currency} ($${D.fmt(s.settlementUsdc, 2)} USDC) settles cleanly with ${s.slippagePct.toFixed(2)}% slippage.`
-      : `Checkout blocked: ${s.slippagePct.toFixed(2)}% slippage exceeds your ${s.maxSlippagePct}% limit for $${D.fmt(s.poolLiquidityUsd)} pool depth.`;
+      ? `Pay ${fmtNum(s.merchantAmount)} ${s.currency} ($${fmtNum(s.settlementUsdc, 2)} USDC) settles cleanly with ${s.slippagePct.toFixed(2)}% slippage.`
+      : `Checkout blocked: ${s.slippagePct.toFixed(2)}% slippage exceeds your ${s.maxSlippagePct}% limit for $${fmtNum(s.poolLiquidityUsd)} pool depth.`;
     Bench.result({
       passed: s.passed,
       summary,
@@ -174,8 +176,8 @@ function finish(p) {
     });
   } else {
     const summary = s.passed
-      ? `RWA hedge kept drawdown at ${s.drawdownPct.toFixed(1)}% (ending with $${D.fmt(s.endUsd, 0)}).`
-      : `Drawdown reached ${s.drawdownPct.toFixed(1)}% (above 20% limit), ending at $${D.fmt(s.endUsd, 0)}.`;
+      ? `RWA hedge kept drawdown at ${s.drawdownPct.toFixed(1)}% (ending with $${fmtNum(s.endUsd, 0)}).`
+      : `Drawdown reached ${s.drawdownPct.toFixed(1)}% (above 20% limit), ending at $${fmtNum(s.endUsd, 0)}.`;
     Bench.result({
       passed: s.passed,
       summary,

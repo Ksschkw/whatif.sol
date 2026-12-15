@@ -1198,7 +1198,7 @@ function HowBenchesWork() {
 
 type SettingsTab = "about" | "account" | "look";
 
-const GITHUB_URL = "https://github.com/Ksschkw/playbook";
+const GITHUB_URL = "https://github.com/Ksschkw/whatif.sol";
 const AUTHOR_HANDLE = "Ksschkw";
 const ORIGINAL_X_HANDLE = "therealgunroar";
 
@@ -1276,7 +1276,7 @@ function Settings({
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[12px] text-ink-3">Built by {AUTHOR_HANDLE} (fork of Playbook by @{ORIGINAL_X_HANDLE})</span>
-                  <span className="hand text-[17px] group-hover:underline">Ksschkw/playbook</span>
+                  <span className="hand text-[17px] group-hover:underline">Ksschkw/whatif.sol</span>
                 </span>
                 <span className="ml-auto text-[13px] text-ink-3 hidden min-[380px]:inline">view source →</span>
               </a>

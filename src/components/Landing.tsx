@@ -16,7 +16,7 @@ import type { UiIconName } from "./ui-icons";
 
 const ORIGINAL_X_HANDLE = "therealgunroar";
 const AUTHOR_HANDLE = "Ksschkw";
-const GITHUB_URL = "https://github.com/Ksschkw/playbook";
+const GITHUB_URL = "https://github.com/Ksschkw/whatif.sol";
 
 export default function Landing({ signedIn }: { signedIn: boolean }) {
   const wrap = useRef<HTMLDivElement>(null);
@@ -259,7 +259,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                 </span>
                 <span>
                   <span className="block text-[12px] text-ink-3">Solana Consumer Edition by {AUTHOR_HANDLE} (fork of @{ORIGINAL_X_HANDLE}/playbook)</span>
-                  <span className="hand text-[18px] group-hover:underline">github.com/Ksschkw/playbook</span>
+                  <span className="hand text-[18px] group-hover:underline">github.com/Ksschkw/whatif.sol</span>
                 </span>
               </a>
             </div>
@@ -276,7 +276,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             Powered by CoinGecko API
           </a>
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="flex items-center gap-1 hover:text-ink">
-            <Icon name="github" /> Ksschkw/playbook
+            <Icon name="github" /> Ksschkw/whatif.sol
           </a>
           <span>
             Icons:{" "}

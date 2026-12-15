@@ -486,22 +486,37 @@ function Squiggle({ children }: { children: ReactNode }) {
   );
 }
 
-/** The hero picture: the real Pre-swap bench, playing a $250 trade on loop. */
+/**
+ * The hero picture: deliberately simple. Your coin walks to the magnifier, gets looked over, and the light
+ * goes red, amber, green. No dials and no numbers here; the full checks play further down the page.
+ */
 function HeroMock() {
   return (
-    <div className="relative">
-      <div className="fall sheet ink-box p-2 sm:p-3 rotate-[0.6deg]" style={v(150, 6)}>
-        <div className="flex items-center justify-between px-1 pb-2 mb-1 border-b border-dashed border-ink/30">
-          <span className="hand text-[15px] flex items-center gap-2">
-            <Icon name="magnifying-glass" className="text-navy" /> Is this token safe for a $250 swap?
-          </span>
-          <span className="mono text-[10px] text-green flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-green pb-live-dot" /> LIVE
-          </span>
+    <div className="relative" aria-label="A coin is checked under a magnifying glass, then the light turns green" role="img">
+      <div className="fall sheet ink-box px-5 sm:px-8 py-8 sm:py-10 rotate-[0.6deg] aspect-[4/3] sm:aspect-[16/11] flex flex-col justify-center gap-8 sm:gap-10" style={v(150, 6)}>
+        <div className="flex items-end justify-between gap-3">
+          <div className="flex flex-col items-center gap-1 text-ink">
+            <Icon name="person-walking" size={64} className="pb-bob" />
+            <span className="hand text-[14px] text-ink-3">you</span>
+          </div>
+          <div className="relative flex-1 h-10 mb-8 border-b-2 border-dashed border-ink/30">
+            <span className="pb-travel absolute bottom-1 text-amber" style={{ width: 28 }}>
+              <Icon name="coins" size={26} />
+            </span>
+          </div>
+          <div className="flex flex-col items-center gap-1 text-navy">
+            <Icon name="magnifying-glass" size={72} className="hero-scan" />
+            <span className="hand text-[14px] text-ink-3">the check</span>
+          </div>
         </div>
-        <LiveScene simId="solana_preswap" label="The pre-swap check playing out: a $250 trade through a token's pool" className="aspect-[4/3] sm:aspect-[16/10]" />
+        <div className="flex items-center justify-center gap-4 sm:gap-5">
+          <span className="hero-lamp hero-lamp-r w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-ink bg-red" />
+          <span className="hero-lamp hero-lamp-a w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-ink bg-amber" />
+          <span className="hero-lamp hero-lamp-g w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-ink bg-green" />
+          <Icon name="circle-check" size={38} className="hero-ok text-green ml-1" />
+        </div>
       </div>
-      <p className="hand text-[14px] text-ink-3 mt-3 text-center">This is the real check, running right here.</p>
+      <p className="hand text-[15px] text-ink-3 mt-3 text-center">Look first. Then swap.</p>
     </div>
   );
 }

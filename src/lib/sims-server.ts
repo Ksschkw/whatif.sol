@@ -142,3 +142,35 @@ export async function reviseCustomSim(user: User, id: string, how: { error?: str
   if (!next) throw new Error("Bench not found");
   return { sim: customToDef(next), code: next.code, version: next.version, attempts: gen.attempts, memories: used, issues: gen.issues };
 }
+
+/**
+ * Guests (not signed in, e.g. judges on ?sandbox=1) can build benches too. Nothing is saved on the server:
+ * the bench comes back with its code and the browser keeps it. A small per-visitor limit keeps the AI bill sane.
+ */
+const guestBuilds = new Map<string, number[]>();
+const GUEST_LIMIT = 8, GUEST_WINDOW_MS = 60 * 60 * 1000;
+
+export function guestAllowed(key: string): boolean {
+  const now = Date.now();
+  const recent = (guestBuilds.get(key) ?? []).filter((t) => now - t < GUEST_WINDOW_MS);
+  if (recent.length >= GUEST_LIMIT) return false;
+  recent.push(now);
+  guestBuilds.set(key, recent);
+  return true;
+}
+
+function guestDef(id: string, gen: GeneratedSim): SimDef {
+  return { id, name: gen.spec.name, tagline: gen.spec.tagline, brief: gen.spec.brief, params: gen.spec.params, keywords: [], src: "", custom: true };
+}
+
+export async function createGuestSim(request: string) {
+  const started = Date.now();
+  const gen = await generateSim({ mode: "create", request });
+  return { sim: guestDef(`c-g${nanoid(10)}`, gen), code: gen.code, version: 1, ms: Date.now() - started, attempts: gen.attempts, memories: [] as string[], issues: gen.issues, guest: true };
+}
+
+/** A guest's bench lives in their browser, so the browser sends it back with the crash or the change. */
+export async function reviseGuestSim(id: string, base: GeneratedSim, version: number, how: { error?: string; change?: string }) {
+  const gen = await generateSim(how.error ? { mode: "repair", base, error: how.error } : { mode: "revise", base, change: how.change });
+  return { sim: guestDef(id, gen), code: gen.code, version: version + 1, attempts: gen.attempts, memories: [] as string[], issues: gen.issues, guest: true };
+}

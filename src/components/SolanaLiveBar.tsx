@@ -352,7 +352,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
   };
 
   return (
-    <div data-tour="live-bar" data-demo="live-bar" className="mx-2 sm:mx-3 mt-2 sheet ink-box-soft px-3 py-2 flex flex-col gap-1.5 text-[12.5px]">
+    <div data-tour="live-bar" data-demo="live-bar" className="shrink-0 mx-2 sm:mx-3 mt-2 sheet ink-box-soft px-3 py-2 flex flex-col gap-1.5 text-[12.5px]">
       <div className="flex flex-wrap items-center gap-2">
         <span className="hand text-[14px] text-navy flex items-center gap-1.5 shrink-0">
           <Icon name="magnifying-glass" />

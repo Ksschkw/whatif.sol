@@ -56,6 +56,9 @@ const BUILD_EXAMPLES: { icon: UiIconName; text: string }[] = [
   { icon: "store", text: "Coffee shop Solana Pay checkout: average EUR 18 ticket, 40 orders a day, fee savings vs card." },
 ];
 
+const GUEST_KEY = "pb-guest-benches";
+type GuestBench = { sim: SimDef; code: string; version: number };
+
 function readLS(key: string, fallback: string) {
   try {
     return localStorage.getItem(key) ?? fallback;
@@ -151,6 +154,12 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
     registerCustomSims([s]);
     setCustomSims((list) => [{ ...s, custom: true }, ...list.filter((x) => x.id !== s.id)]);
     if (code != null) setCodes((c) => ({ ...c, [s.id]: { code, version: version ?? 1 } }));
+    // a guest's bench (id "c-g…") is kept only in this browser
+    if (s.id.startsWith("c-g") && code != null) {
+      let kept: GuestBench[] = [];
+      try { kept = JSON.parse(readLS(GUEST_KEY, "[]")); } catch { kept = []; }
+      writeLS(GUEST_KEY, JSON.stringify([{ sim: s, code, version: version ?? 1 }, ...kept.filter((g) => g.sim.id !== s.id)].slice(0, 12)));
+    }
   }, []);
 
   const loadCustom = useCallback(
@@ -185,10 +194,12 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
     repairs.current[id] = n + 1;
     setSimBusy(`It crashed: “${message.slice(0, 90)}”. The AI is fixing its own code…`);
     try {
+      const mine = getSim(id), held = codes[id];
+      const guest = id.startsWith("c-g") && mine && held ? { name: mine.name, tagline: mine.tagline, brief: mine.brief, params: mine.params, code: held.code, version: held.version } : undefined;
       const r = await fetch(`/api/sims/${id}/revise`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ error: message }),
+        body: JSON.stringify({ error: message, guest }),
       }).then((r) => r.json());
       if (r.error) throw new Error(r.error);
       storeCustom(r.sim, r.code, r.version);
@@ -243,7 +254,14 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
     booted.current = true;
     const savedTheme = readLS("pb-theme", "light") === "dark" ? "dark" : "light";
     document.documentElement.dataset.theme = savedTheme;
-    if (sandbox) return;
+    if (sandbox) {
+      let kept: GuestBench[] = [];
+      try { kept = JSON.parse(readLS(GUEST_KEY, "[]")); } catch { kept = []; }
+      queueMicrotask(() => {
+        for (const g of kept.reverse()) if (g?.sim?.id?.startsWith("c-g") && typeof g.code === "string") storeCustom(g.sim, g.code, g.version);
+      });
+      return;
+    }
     (async () => {
       const [meRes, thRes, simRes] = await Promise.all([
         fetch("/api/auth/me").then((r) => r.json()),

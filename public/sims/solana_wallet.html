@@ -127,19 +127,21 @@ Bench.init({
     D.ground(S.x, S.r, gy);
 
     // ---------- the weather over the jars ----------
-    const skyY = S.y + 4, cloudR = D.clamp(S.h * 0.16, 22, 46);
+    // everything here stays inside the scene box: the cloud, the umbrella and the jars never reach the question above
+    const skyY = S.y + 4, cloudR = D.clamp(S.h * 0.13, 16, 40);
     const stormOn = !anim ? 0.35 : playing ? SK.phase(prog, 0.05, 0.2) * (1 - SK.phase(prog, 0.85, 1) * 0.6) : 0.4;
     const jw = D.clamp(S.w * 0.17, 40, 96), gap = (S.w - jw * 3) / 4;
-    const jh = D.clamp(S.h * 0.46, 50, 170), jy = gy - jh;
+    const umbR = Math.min(jw * 0.62, Math.max(14, (gy - S.y) * 0.2)), umbH = 14 + umbR;
+    const jh = D.clamp(S.h * 0.46, 30, Math.min(170, gy - S.y - 6 - umbH)), jy = gy - jh;
     const maxV = Math.max(...segs.map((g) => Math.max(g.a, g.b)), 1) * 1.15;
     const xs = segs.map((_, i) => S.x + gap + i * (jw + gap));
     if (crash) {
-      D.icon(sev > 0.5 ? "cloud-bolt" : "cloud-rain", xs[1] + jw + gap / 2, skyY + cloudR * 0.6, cloudR * 2.2, { color: C.ink2 });
-      if (stormOn > 0) SK.rain(D, { x: xs[1] - 6, y: skyY + cloudR * 1.3, w: xs[2] + jw - xs[1] + 12, h: jy - skyY - cloudR * 1.3 + jh * 0.2 }, now, stormOn * (0.3 + sev), C.blue);
+      D.icon(sev > 0.5 ? "cloud-bolt" : "cloud-rain", xs[1] + jw + gap / 2, skyY + cloudR * 1.1, cloudR * 2, { color: C.ink2 });
+      if (stormOn > 0) SK.rain(D, { x: xs[1] - 6, y: skyY + cloudR * 2, w: xs[2] + jw - xs[1] + 12, h: Math.max(0, jy - skyY - cloudR * 2 + jh * 0.2) }, now, stormOn * (0.3 + sev), C.blue);
       const flash = playing && sev > 0.5 && Math.sin(now * 9) > 0.93;
-      if (flash) D.line(xs[2] + jw * 0.6, skyY + cloudR * 1.4, xs[2] + jw * 0.4, jy - 6, { color: C.amber, width: 3, single: false });
+      if (flash) D.line(xs[2] + jw * 0.6, skyY + cloudR * 2, xs[2] + jw * 0.4, jy - 6, { color: C.amber, width: 3, single: false });
     } else {
-      const sr = cloudR * 0.9, sx = xs[1] + jw + gap / 2, sy = skyY + sr * 0.8;
+      const sr = cloudR * 0.8, sx = xs[1] + jw + gap / 2, sy = skyY + sr * 1.4;
       for (let r = 0; r < 10; r++) { const a = now * 0.4 + (r * Math.PI) / 5; D.line(sx + Math.cos(a) * sr * 0.9, sy + Math.sin(a) * sr * 0.9, sx + Math.cos(a) * sr * 1.3, sy + Math.sin(a) * sr * 1.3, { color: C.amber, width: 1.6, single: true }); }
       D.icon("sun", sx, sy, sr * 1.5, { color: C.amber });
     }
@@ -168,7 +170,7 @@ Bench.init({
       }
       if (g.safe && g.a > 0) {
         // an umbrella keeps the dollar coins dry
-        const ux = x + jw / 2, uy = jy - 18, ur = jw * 0.62;
+        const ux = x + jw / 2, uy = jy - 12, ur = umbR;
         ctx.beginPath(); ctx.arc(ux, uy, ur, Math.PI, 0); ctx.closePath();
         ctx.globalAlpha = 0.18; ctx.fillStyle = C.green; ctx.fill(); ctx.globalAlpha = 1;
         D.line(ux - ur, uy, ux + ur, uy, { color: C.green, width: 1.4 });
@@ -208,7 +210,7 @@ Bench.init({
       D.line(fx, P.y - 4, fx, P.y + h + 4, { color: C.amber, width: 2, single: true });
       D.text("wallet " + $(total) + (below ? ": below floor" : ""), P.x + 8, P.y + h / 2 + 4, { size: 12, mono: true, color: lineCol, maxW: P.w - 16 });
     }
-    if (!anim) SK.hint(D, S.cx, gy + 44 < S.b + 12 ? gy + 42 : S.y + 48, "press RUN TEST to send the storm through");
+    if (!anim && gy + 44 < S.b + 12) SK.hint(D, S.cx, gy + 42, "press RUN TEST to send the storm through");
 
     const done = !anim || anim.done;
     const altShare = Math.round((R.altStart / R.portfolioUsd) * 100);

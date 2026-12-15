@@ -155,9 +155,14 @@ Bench.init({
       const depth = D.clamp(Math.log10(R.poolLiquidityUsd) / Math.log10(5e6), 0.08, 0.95);
       const dip = Math.min(0.6, R.slippagePct / 100 * 4) * (playing ? SK.phase(prog, 0.2, 0.45) : 1);
       D.vessel(bx + 8, gy - tankH - 6, tankW, tankH, { kind: "tank", level: depth * (1 - dip * 0.5), liquid: C.navy, alpha: 0.28 });
-      D.text("token pool", bx + 8 + tankW / 2, gy - tankH - 12, { size: 9.5, align: "center", color: C.ink2 });
-      const gR = Math.min(22, bw * 0.18);
-      SK.gauge(D, bx + bw - gR - 10, by + 30 + gR, gR, R.slippagePct * (playing ? SK.phase(prog, 0.2, 0.45) : 1), Math.max(2, R.maxSlippagePct * 2), { zones: [[0, 0.5, C.green], [0.5, 1, C.red]], label: R.slippagePct.toFixed(1) + "% moved" });
+      // labels sit under the ground line so the flying coins and the gauge never cover them
+      const movedTxt = R.slippagePct.toFixed(1) + "% moved", movedPct = R.slippagePct * (playing ? SK.phase(prog, 0.2, 0.45) : 1);
+      const movedCol = R.slippagePct > R.maxSlippagePct ? C.red : C.ink2;
+      if (bw < 120) D.text("token pool, price " + movedTxt, boothX, gy + 13, { size: 10, align: "center", color: movedCol, maxW: bw + 20 });
+      else D.text("token pool", bx + 8 + tankW / 2, gy + 13, { size: 10, align: "center", color: C.ink2, maxW: tankW + 10 });
+      const gR = Math.min(22, (bw - tankW - 24) / 2, (bh - 30) * 0.3);
+      if (gR >= 12) SK.gauge(D, bx + bw - gR - 8, by + 26 + gR, gR, movedPct, Math.max(2, R.maxSlippagePct * 2), { zones: [[0, 0.5, C.green], [0.5, 1, C.red]] });
+      if (bw >= 120) D.text(movedTxt, bx + bw - 4, gy + 13, { size: 10, align: "right", color: movedCol, maxW: bw - tankW - 12 });
       // the shop
       const sw2 = D.clamp(S.w * 0.2, 70, 130), sh = D.clamp(S.h * 0.5, 60, 150), sx = shopX - sw2 / 2, sy = gy - sh;
       D.rect(sx, sy + 16, sw2, sh - 16, { seed: 71, width: 1.4 });

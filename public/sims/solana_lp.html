@@ -9,6 +9,7 @@
 <body>
 <canvas id="simCanvas"></canvas>
 <script src="bench.js"></script>
+<script src="solana_kit.js"></script>
 <script>
 /*
  * LP Reality Check Bench - compares providing 50/50 DEX liquidity (earning trading fees
@@ -102,83 +103,60 @@ Bench.init({
     if (!R) publish(p);
     const { ctx, C, W, H } = D;
     D.grid();
-
     const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
-    if (anim && !anim.done && prog >= 1) {
-      anim.done = true;
-      finish(anim.p);
-    }
-
+    if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
     const idx = Math.max(1, Math.floor(prog * R.days));
     const cur = R.series[idx];
+    const $ = SK.money;
+    const swing = Math.max(0, cur.holdVal - (cur.lpVal - cur.feesEarned));
+    const lead = cur.lpVal - cur.holdVal;
 
-    D.text(`LP Check: $${fmtNum(R.depositUsd)} in pool ($${fmtNum(R.poolTvlUsd)} TVL, ${R.feeTierPct}% fee) over ${R.days}d (${R.priceMovePct >= 0 ? "+" : ""}${R.priceMovePct}% price move)`, 18, 28, { size: 13.5 });
-    D.text(
-      `Est. fee APR: ${R.feeAprPct.toFixed(1)}% | Fees earned: +$${fmtNum(cur.feesEarned, 1)} | Impermanent loss: -${cur.ilPct.toFixed(2)}%`,
-      18,
-      48,
-      { size: 12, mono: true, color: C.ink2 },
-    );
+    SK.banner(D, "Do I earn more lending my coins to a trading pool than just keeping them?", now);
 
-    const gx = 68, gyTop = 78, gw = Math.max(220, W - gx - 165), gh = Math.max(130, H - 155), gy = gyTop + gh;
-    const allVals = R.series.flatMap((pt) => [pt.holdVal, pt.lpVal]);
-    const minV = Math.min(...allVals) * 0.92;
-    const maxV = Math.max(...allVals, R.depositUsd) * 1.08;
-    const spanV = Math.max(1, maxV - minV);
-    const X = (d) => gx + (d / R.days) * gw;
-    const Y = (v) => gy - ((v - minV) / spanV) * gh;
-
-    D.line(gx, gy, gx + gw, gy, { width: 1.3 });
-    D.line(gx, gy, gx, gyTop, { width: 1.3 });
-    for (let k = 0; k <= 4; k++) {
-      const tickV = minV + (spanV * k) / 4;
-      D.text(`$${fmtNum(tickV, 0)}`, gx - 6, Y(tickV) + 4, { size: 10, mono: true, align: "right", color: C.ink3 });
-    }
-    D.text("day 0", X(0), gy + 14, { size: 10, mono: true, align: "center", color: C.ink3 });
-    D.text(`day ${R.days}`, X(R.days), gy + 14, { size: 10, mono: true, align: "center", color: C.ink3 });
-
-    const drawSeries = (key, color, dash) => {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 2.4;
-      if (dash) ctx.setLineDash(dash);
-      ctx.beginPath();
-      for (let i = 0; i <= idx; i++) {
-        const pt = R.series[i];
-        if (i === 0) ctx.moveTo(X(pt.d), Y(pt[key]));
-        else ctx.lineTo(X(pt.d), Y(pt[key]));
-      }
-      ctx.stroke();
-      ctx.setLineDash([]);
+    const plainTop = H - 54 - 8;
+    const gx = 58, gyTop = 84, gw = Math.max(190, W * 0.56 - gx), gy = plainTop - 34, gh = Math.max(90, gy - gyTop);
+    const all = R.series.flatMap((pt) => [pt.holdVal, pt.lpVal]);
+    const minV = Math.min(...all) * 0.94, maxV = Math.max(...all, R.depositUsd) * 1.06, spanV = Math.max(1, maxV - minV);
+    const X = (d) => gx + (d / R.days) * gw, Y = (v) => gy - ((v - minV) / spanV) * gh;
+    D.text("What your money is worth over " + R.days + " days", gx, gyTop - 8, { size: 11.5, color: C.ink2 });
+    D.line(gx, gy, gx + gw, gy, { width: 1.3 }); D.line(gx, gy, gx, gyTop, { width: 1.3 });
+    for (let k = 0; k <= 3; k++) { const v = minV + (spanV * k) / 3; D.text($(v), gx - 6, Y(v) + 4, { size: 9.5, mono: true, align: "right", color: C.ink3 }); }
+    D.text("today", gx, gy + 14, { size: 10, color: C.ink3 }); D.text("day " + R.days, gx + gw, gy + 14, { size: 10, color: C.ink3, align: "right" });
+    const draw = (key, color, dash) => {
+      ctx.strokeStyle = color; ctx.lineWidth = 2.6; if (dash) ctx.setLineDash(dash); ctx.beginPath();
+      for (let i = 0; i <= idx; i++) { const pt = R.series[i]; i ? ctx.lineTo(X(pt.d), Y(pt[key])) : ctx.moveTo(X(pt.d), Y(pt[key])); }
+      ctx.stroke(); ctx.setLineDash([]);
     };
+    draw("holdVal", C.ink2, [5, 4]); draw("lpVal", lead >= 0 ? C.green : C.red);
+    D.icon("wallet", X(idx) + 2, Y(cur.holdVal) - 12, 16, { color: C.ink2 });
+    D.icon("store", X(idx) + 2, Y(cur.lpVal) + 14, 16, { color: lead >= 0 ? C.green : C.red });
 
-    drawSeries("holdVal", C.ink2, [5, 4]);
-    drawSeries("lpVal", cur.lpVal >= cur.holdVal ? C.green : C.red);
+    // right side: two homes for the money, then the tug-of-war
+    const sx = gx + gw + 22, sw = W - sx - 14;
+    const card = (y, icon, title, sub, val, win, seed) => {
+      const col = win ? C.green : C.ink3;
+      D.rect(sx, y, sw, 50, { seed, color: col, fill: col, fillAlpha: win ? 0.12 : 0.04 });
+      D.icon(icon, sx + 22, y + 25, 26, { color: win ? C.green : C.ink2 });
+      D.text(title, sx + 44, y + 19, { size: 12.5, maxW: sw - 50 });
+      D.text(sub, sx + 44, y + 33, { size: 9.5, mono: true, color: C.ink3, maxW: sw - 50 });
+      D.text($(val), sx + 44, y + 46, { size: 12, mono: true, color: win ? C.green : C.ink2 });
+    };
+    card(gyTop - 8, "wallet", "In my pocket", "just hold", cur.holdVal, lead < 0, 21);
+    card(gyTop + 50, "store", "In a trading stall", "liquidity pool", cur.lpVal, lead >= 0, 22);
 
-    // Legend
-    D.line(gx + 10, gyTop + 12, gx + 30, gyTop + 12, { color: C.green, width: 2.5, single: true });
-    D.text(`LP Position ($${fmtNum(cur.lpVal, 0)})`, gx + 36, gyTop + 16, { size: 11.5 });
-    D.line(gx + 10, gyTop + 30, gx + 30, gyTop + 30, { color: C.ink2, dash: [5, 4], width: 2, single: true });
-    D.text(`Just Holding ($${fmtNum(cur.holdVal, 0)})`, gx + 36, gyTop + 34, { size: 11.5 });
+    const ty = gyTop + 124, m = Math.max(1, cur.feesEarned, swing), bw = sw - 8;
+    D.text("Tug of war", sx, ty - 8, { size: 11.5, color: C.ink2 });
+    D.rect(sx, ty, bw * (cur.feesEarned / m), 14, { seed: 31, color: C.green, fill: C.green, fillAlpha: 0.35 });
+    D.text("fees you collect +" + $(cur.feesEarned), sx, ty + 28, { size: 10.5, color: C.green, maxW: sw });
+    D.rect(sx, ty + 36, bw * (swing / m), 14, { seed: 32, color: C.amber, fill: C.amber, fillAlpha: 0.35 });
+    D.text("price-swing cost -" + $(swing), sx, ty + 64, { size: 10.5, color: C.amber, maxW: sw });
+    D.text("(a.k.a. impermanent loss)", sx, ty + 77, { size: 9, mono: true, color: C.ink3 });
 
-    // Side summary card
-    const sx = gx + gw + 22, sw = Math.max(120, W - sx - 20);
-    D.rect(sx, gyTop, sw, gh, { seed: 88, fill: cur.lpVal >= cur.holdVal ? C.green : C.red, fillAlpha: 0.08 });
-    D.text("LP vs HOLD", sx + sw / 2, gyTop + 22, { size: 12, mono: true, align: "center", color: C.ink2 });
-    const diffNow = cur.lpVal - cur.holdVal;
-    D.text(`${diffNow >= 0 ? "+" : "-"}$${fmtNum(Math.abs(diffNow), 0)}`, sx + sw / 2, gyTop + 56, {
-      size: 20,
-      mono: true,
-      align: "center",
-      color: diffNow >= 0 ? C.green : C.red,
-    });
-    D.text(`Fees: +$${fmtNum(cur.feesEarned, 0)}`, sx + sw / 2, gyTop + 86, { size: 11, mono: true, align: "center", color: C.green });
-    D.text(`IL: -${cur.ilPct.toFixed(1)}%`, sx + sw / 2, gyTop + 104, { size: 11, mono: true, align: "center", color: C.amber });
-
-    if (anim && anim.done) {
-      D.stamp(R.passed ? "LP BEATS HOLD" : "HOLDING WINS", gx + gw * 0.55, gyTop + gh * 0.55, R.passed ? C.green : C.red);
-    } else if (!anim) {
-      D.text("(projection - press RUN TEST to animate fees vs impermanent loss)", gx, H - 12, { size: 11, color: C.ink3 });
-    }
+    const done = !anim || anim.done;
+    const text = R.passed
+      ? "Fees (+" + $(R.feesFinal) + ") beat the price-swing cost, so the stall ends " + $(Math.abs(R.diffUsd)) + " ahead of just holding."
+      : "The price moved " + R.priceMovePct + "%, so the stall lost " + $(swing) + " to swings but only earned " + $(R.feesFinal) + " in fees. Holding wins by " + $(Math.abs(R.diffUsd)) + ".";
+    SK.plain(D, done ? text : "Playing out " + R.days + " days of trading…", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "STALL WINS" : "POCKET WINS") : null);
   },
 });
 

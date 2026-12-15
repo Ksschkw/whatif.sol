@@ -9,6 +9,7 @@
 <body>
 <canvas id="simCanvas"></canvas>
 <script src="bench.js"></script>
+<script src="solana_kit.js"></script>
 <script>
 /*
  * Wallet Crash & Digest Bench - models how a real Solana wallet's mix of stablecoins,
@@ -104,59 +105,58 @@ Bench.init({
     if (!R) publish(p);
     const { ctx, C, W, H } = D;
     D.grid();
-
     const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
-    if (anim && !anim.done && prog >= 1) {
-      anim.done = true;
-      finish(anim.p);
-    }
-
-    const lerp = (a, b) => a + (b - a) * prog;
-    const stableNow = lerp(R.stableStart, R.stableEnd);
-    const solNow = lerp(R.solStart, R.solEnd);
-    const altNow = lerp(R.altStart, R.altEnd);
-    const totalNow = stableNow + solNow + altNow;
-
-    D.text(`Wallet Shock Test: $${fmtNum(R.portfolioUsd, 0)} portfolio under ${R.solShockPct >= 0 ? "+" : ""}${R.solShockPct}% SOL move`, 18, 28, { size: 14.5 });
-    D.text(
-      `Projected value: $${fmtNum(totalNow, 0)} vs safety floor $${fmtNum(R.targetFloorUsd, 0)}`,
-      18,
-      48,
-      { size: 12, mono: true, color: totalNow >= R.targetFloorUsd ? C.green : C.red },
-    );
-
-    const gx = 56, gyTop = 82, gw = Math.max(260, W - gx - 34), gh = Math.max(145, H - 170), gy = gyTop + gh;
-    const maxV = Math.max(R.portfolioUsd, R.finalUsd, R.targetFloorUsd, 1) * 1.15;
-    const Y = (v) => gy - (v / maxV) * gh;
-
-    D.line(gx, gy, gx + gw, gy, { width: 1.3 });
-    D.line(gx, gy, gx, gyTop, { width: 1.3 });
-    D.line(gx, Y(R.targetFloorUsd), gx + gw, Y(R.targetFloorUsd), { color: C.amber, dash: [6, 4], width: 1.8, single: true });
-    D.text(`safety floor $${fmtNum(R.targetFloorUsd, 0)}`, gx + 8, Y(R.targetFloorUsd) - 6, { size: 11, color: C.amber });
-
-    const buckets = [
-      { label: "Stablecoins", val: stableNow, col: C.green },
-      { label: "SOL", val: solNow, col: C.blue },
-      { label: "Long-Tail", val: altNow, col: C.red },
-      { label: "Total Wallet", val: totalNow, col: totalNow >= R.targetFloorUsd ? C.navy : C.red },
+    if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
+    const $ = SK.money, lerp = (a, b) => a + (b - a) * prog;
+    const segs = [
+      { name: "Dollar coins", sub: "steady", a: R.stableStart, b: R.stableEnd, col: C.green },
+      { name: "SOL", sub: "the main coin", a: R.solStart, b: R.solEnd, col: C.blue },
+      { name: "Long-tail coins", sub: "the wild ones", a: R.altStart, b: R.altEnd, col: C.red },
     ];
-    const slotW = gw / buckets.length;
-    const barW = Math.min(70, slotW * 0.56);
+    const total = segs.reduce((s, g) => s + lerp(g.a, g.b), 0);
+    const below = total < R.targetFloorUsd;
 
-    buckets.forEach((b, idx) => {
-      const cx = gx + slotW * (idx + 0.5) - barW / 2;
-      const bh = (b.val / maxV) * gh;
-      const by = gy - bh;
-      D.rect(cx, by, barW, Math.max(2, bh), { seed: 20 + idx, color: b.col, fill: b.col, fillAlpha: 0.28 });
-      D.text(`$${fmtNum(b.val, 0)}`, cx + barW / 2, by - 7, { size: 11, mono: true, align: "center", color: b.col });
-      D.text(b.label, cx + barW / 2, gy + 16, { size: 11.5, align: "center", color: C.ink });
+    SK.banner(D, "If the market " + (R.solShockPct >= 0 ? "rallies" : "crashes") + ", where does my wallet end up?", now);
+
+    // weather panel
+    const wx = 14, ww = Math.min(170, W * 0.34), top = 70, plainTop = H - 54 - 8;
+    const sev = Math.abs(R.solShockPct);
+    const icon = R.solShockPct >= 15 ? "sun" : R.solShockPct <= -30 ? "cloud-bolt" : R.solShockPct <= -8 ? "cloud-rain" : "cloud";
+    D.icon(icon, wx + ww / 2, top + 36, 44 + Math.min(20, sev / 4), { color: R.solShockPct >= 0 ? C.amber : C.ink2 });
+    D.text("SOL " + (R.solShockPct >= 0 ? "+" : "") + R.solShockPct + "%", wx + ww / 2, top + 82, { size: 15, mono: true, align: "center", color: R.solShockPct >= 0 ? C.green : C.red });
+    D.text("long-tail usually moves ~1.5x as much", wx + ww / 2, top + 98, { size: 10.5, align: "center", color: C.ink3, maxW: ww });
+    segs.forEach((g, i) => {
+      const y = top + 122 + i * 30;
+      ctx.fillStyle = g.col; ctx.globalAlpha = 0.4; ctx.fillRect(wx + 4, y - 11, 14, 14); ctx.globalAlpha = 1;
+      D.text(g.name, wx + 24, y, { size: 12, maxW: ww - 24 });
+      D.text(g.sub, wx + 24, y + 12, { size: 9.5, mono: true, color: C.ink3, maxW: ww - 24 });
     });
 
-    if (anim && anim.done) {
-      D.stamp(R.passed ? "FLOOR HELD" : "BELOW FLOOR", gx + gw * 0.65, gyTop + gh * 0.35, R.passed ? C.green : C.red);
-    } else if (!anim) {
-      D.text("(press RUN TEST to watch how each wallet bucket reacts)", gx, H - 12, { size: 11, color: C.ink3 });
-    }
+    // before / after stacks
+    const gx = wx + ww + 28, gw = W - gx - 16, gy = plainTop - 30, gyTop = top + 14, gh = gy - gyTop;
+    const maxV = Math.max(R.portfolioUsd, total, R.targetFloorUsd, 1) * 1.12, Y = (v) => gy - (v / maxV) * gh;
+    D.line(gx, gy, gx + gw, gy, { width: 1.3 });
+    const colW = Math.min(90, gw * 0.3), xs = [gx + gw * 0.2 - colW / 2, gx + gw * 0.68 - colW / 2];
+    [["Before", false], ["After", true]].forEach(([label, after], k) => {
+      let acc = 0;
+      segs.forEach((g, i) => {
+        const v = after ? lerp(g.a, g.b) : g.a, h = (v / maxV) * gh, y = gy - acc - h; acc += h;
+        D.rect(xs[k], y, colW, Math.max(1, h), { seed: 50 + i + k * 5, color: g.col, fill: g.col, fillAlpha: 0.3 });
+        if (h > 15) D.text($(v), xs[k] + colW / 2, y + h / 2 + 4, { size: 10.5, mono: true, align: "center", color: C.ink });
+      });
+      const tot = after ? total : R.portfolioUsd;
+      D.text($(tot), xs[k] + colW / 2, gy - acc - 8, { size: 12, mono: true, align: "center", color: after && below ? C.red : C.ink });
+      D.text(label, xs[k] + colW / 2, gy + 16, { size: 12.5, align: "center" });
+    });
+    D.line(gx, Y(R.targetFloorUsd), gx + gw, Y(R.targetFloorUsd), { color: C.amber, dash: [6, 4], width: 2, single: true });
+    D.text("my safety floor " + $(R.targetFloorUsd), gx + gw, Y(R.targetFloorUsd) - 6, { size: 11, align: "right", color: C.amber });
+
+    const done = !anim || anim.done;
+    const altShare = Math.round((R.altStart / R.portfolioUsd) * 100);
+    const text = R.passed
+      ? "Even after " + (R.solShockPct < 0 ? "the drop" : "this move") + " you'd hold ~" + $(R.finalUsd) + ", above your " + $(R.targetFloorUsd) + " floor" + (R.stableStart > 0 ? ". The steady dollar coins cushion the fall." : ".")
+      : "Ouch: ~" + $(R.finalUsd) + ", " + $(R.targetFloorUsd - R.finalUsd) + " below your floor. The " + altShare + "% in wild long-tail coins hurts most; add dollar coins to soften it.";
+    SK.plain(D, done ? text : "Running the storm…", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "FLOOR HELD" : "BELOW FLOOR") : null);
   },
 });
 

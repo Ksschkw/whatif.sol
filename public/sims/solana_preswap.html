@@ -9,6 +9,7 @@
 <body>
 <canvas id="simCanvas"></canvas>
 <script src="bench.js"></script>
+<script src="solana_kit.js"></script>
 <script>
 /*
  * Pre-Swap Safety Check Bench - translates Solana pool liquidity, top-10 holder
@@ -105,111 +106,44 @@ Bench.init({
   },
   draw(D, p, _dt, now) {
     if (!R) publish(p);
-    const { ctx, C, W, H } = D;
+    const { C, W, H } = D;
     D.grid();
-
     const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
-    if (anim && !anim.done && prog >= 1) {
-      anim.done = true;
-      finish(anim.p);
-    }
+    if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
+    const stage = anim && !anim.done ? prog * 5.4 : 99;
 
-    D.text(`Pre-Swap Check: Swap $${fmtNum(R.tradeUsd)} against $${fmtNum(R.liquidityUsd)} liquidity`, 18, 28, { size: 15 });
-    D.text(
-      `Estimated price impact: ${R.slippagePct.toFixed(2)}% (receive ~$${fmtNum(R.effectiveReceiveUsd, 0)}) | Safety risk: ${R.riskScore}/100`,
-      18,
-      48,
-      { size: 12, mono: true, color: R.passed ? C.green : C.red },
-    );
-
-    // Left: Pool liquidity tank vs trade pour
-    const bx = 28, by = 78, bw = Math.min(185, W * 0.34), bh = Math.max(150, H - 170);
-    D.rect(bx, by, bw, bh, { seed: 11 });
-    const liqRatio = D.clamp(Math.log10(Math.max(500, R.liquidityUsd)) / Math.log10(2000000), 0.08, 1);
-    const fillH = (bh - 12) * liqRatio;
-    ctx.fillStyle = R.liquidityUsd >= 50000 ? C.blue : R.liquidityUsd >= 10000 ? C.amber : C.red;
-    ctx.globalAlpha = 0.25;
-    ctx.fillRect(bx + 4, by + bh - 4 - fillH, bw - 8, fillH);
-    ctx.globalAlpha = 1;
-
-    // Animated swap wave inside bucket
-    const waveY = by + bh - 4 - fillH;
-    const dropFrac = Math.min(1, R.slippagePct / 20);
-    const dropPx = fillH * dropFrac * prog;
-    if (prog > 0.05) {
-      D.line(bx + 6, waveY + dropPx, bx + bw - 6, waveY + dropPx, { color: C.red, dash: [5, 4], width: 2, single: true });
-    }
-    D.text("POOL LIQUIDITY", bx + bw / 2, by + 18, { size: 11, mono: true, align: "center", color: C.ink2 });
-    D.text(`$${fmtNum(R.liquidityUsd)}`, bx + bw / 2, by + bh / 2, { size: 17, mono: true, align: "center" });
-    D.text(`Slippage: ${(R.slippagePct * prog).toFixed(2)}%`, bx + bw / 2, by + bh + 20, {
-      size: 12,
-      mono: true,
-      align: "center",
-      color: R.slippagePct >= 5 ? C.red : C.ink,
-    });
-
-    // Right: Authority checks & Whale/Sell pressure bars
-    const rx = bx + bw + 34;
-    const rw = Math.max(210, W - rx - 24);
-    const cardW = (rw - 14) / 2;
-
-    // Authority badges
-    const authCards = [
-      { label: "Mint Authority", ok: R.mintRevoked, okText: "REVOKED (FIXED)", badText: "ACTIVE (CAN MINT)" },
-      { label: "Freeze Authority", ok: R.freezeRevoked, okText: "REVOKED (SAFE)", badText: "ACTIVE (CAN FREEZE)" },
+    SK.banner(D, "If I buy this token, can I get my money back out?", now);
+    const $ = SK.money;
+    const slip = R.slippagePct;
+    const sell = slip >= 5 || R.liquidityUsd < 10000 ? "bad" : slip >= 1.5 || R.liquidityUsd < 50000 ? "warn" : "good";
+    const whale = R.top10Pct >= 50 ? "bad" : R.top10Pct >= 30 ? "warn" : "good";
+    const mood = R.poolAgeDays < 1 || R.sellPressurePct >= 65 ? "bad" : R.poolAgeDays < 7 || R.sellPressurePct >= 55 ? "warn" : "good";
+    const rows = [
+      { icon: "door-open", q: "Can I sell it back easily?", tag: "liquidity + slippage", state: sell,
+        a: sell === "good" ? "Deep pool: your " + $(R.tradeUsd) + " barely moves the price (" + slip.toFixed(1) + "%)"
+          : sell === "warn" ? "Price moves " + slip.toFixed(1) + "% when you buy: you get back ~" + $(R.effectiveReceiveUsd)
+          : "Pool too small: price jumps " + slip.toFixed(0) + "%, you'd keep only ~" + $(R.effectiveReceiveUsd) },
+      { icon: "stamp", q: "Can the creator print more coins?", tag: "mint authority", state: R.mintRevoked ? "good" : "bad",
+        a: R.mintRevoked ? "No: supply is locked for good" : "Yes: they can make unlimited coins and water down yours" },
+      { icon: "key", q: "Can they lock my coins?", tag: "freeze authority", state: R.freezeRevoked ? "good" : "bad",
+        a: R.freezeRevoked ? "No: nobody can freeze your wallet" : "Yes: the issuer can block you from selling" },
+      { icon: "fish", q: "Do a few big wallets own most of it?", tag: "top-10 holders", state: whale,
+        a: whale === "good" ? "Spread out: the top 10 hold " + Math.round(R.top10Pct) + "%"
+          : "Top 10 hold " + Math.round(R.top10Pct) + "%: if they sell, price could drop ~" + Math.round(R.whaleDumpDropPct) + "%" },
+      { icon: "hourglass", q: "Is it brand new, or are people leaving?", tag: "pool age + sell pressure", state: mood,
+        a: R.poolAgeDays < 1 ? "Only " + Math.max(1, Math.round(R.poolAgeDays * 24)) + "h old: most rug pulls happen on day one"
+          : R.sellPressurePct >= 55 ? Math.round(R.sellPressurePct) + "% of trades are sells: people are heading for the exit"
+          : "Around " + (R.poolAgeDays < 10 ? R.poolAgeDays.toFixed(1) : Math.round(R.poolAgeDays)) + " days, trades look balanced" },
     ];
-    authCards.forEach((card, idx) => {
-      const cx = rx + idx * (cardW + 14);
-      const col = card.ok ? C.green : C.red;
-      D.rect(cx, by, cardW, 56, { seed: 30 + idx, color: col, fill: col, fillAlpha: 0.1 });
-      D.text(card.label, cx + 10, by + 20, { size: 11, color: C.ink2 });
-      D.text(card.ok ? card.okText : card.badText, cx + 10, by + 40, { size: 11.5, mono: true, color: col });
-    });
+    SK.rows(D, rows, 64, stage);
 
-    // Gauge bars: Top-10 concentration, 24h sell pressure, and Pool age safety
-    const bars = [
-      {
-        title: `Top 10 Holders Share (${Math.round(R.top10Pct)}%)`,
-        pct: (R.top10Pct / 100) * prog,
-        bad: R.top10Pct >= 50,
-        warn: R.top10Pct >= 30,
-      },
-      {
-        title: `24h Sell Pressure (${Math.round(R.sellPressurePct)}% sells)`,
-        pct: (R.sellPressurePct / 100) * prog,
-        bad: R.sellPressurePct >= 65,
-        warn: R.sellPressurePct >= 55,
-      },
-      {
-        title: `Pool Maturity (${R.poolAgeDays.toFixed(1)} days old)`,
-        pct: Math.min(1, R.poolAgeDays / 30) * prog,
-        bad: R.poolAgeDays < 1,
-        warn: R.poolAgeDays < 7,
-      },
-    ];
-
-    bars.forEach((bar, idx) => {
-      const gy = by + 84 + idx * 54;
-      const barCol = bar.bad ? C.red : bar.warn ? C.amber : C.green;
-      D.text(bar.title, rx, gy, { size: 12, color: C.ink });
-      D.rect(rx, gy + 8, rw, 18, { seed: 60 + idx });
-      const fw = Math.max(4, (rw - 6) * D.clamp(bar.pct, 0, 1));
-      ctx.fillStyle = barCol;
-      ctx.globalAlpha = 0.45;
-      ctx.fillRect(rx + 3, gy + 11, fw, 12);
-      ctx.globalAlpha = 1;
-    });
-
-    if (anim && anim.done) {
-      D.stamp(
-        R.passed ? "SAFE TO SWAP" : "HIGH RUG RISK",
-        rx + rw * 0.5,
-        by + bh - 26,
-        R.passed ? C.green : C.red,
-      );
-    } else if (!anim) {
-      D.text("(live preview - press RUN TEST to run the full safety check)", 18, H - 12, { size: 11, color: C.ink3 });
-    }
+    const bad = rows.filter((r) => r.state === "bad").map((r) => ["can't sell easily", "creator can print coins", "creator can lock you", "whales own it", "too new / people leaving"][rows.indexOf(r)]);
+    const done = !anim || anim.done;
+    const state = R.passed ? (rows.some((r) => r.state === "warn") ? "warn" : "good") : "bad";
+    const text = !done ? "Checking five things a rug-puller hopes you skip…"
+      : R.passed ? "Looks okay: you'd get ~" + $(R.effectiveReceiveUsd) + " of your " + $(R.tradeUsd) + " back and nobody can trap you. Still never risk money you can't lose."
+      : "Careful: " + (bad.join(", ") || "too many small warnings stack up") + ". Skip it, or try a much smaller amount.";
+    SK.plain(D, text, done ? state : "off", done ? (R.passed ? "LOOKS OK" : "RISKY") : null);
   },
 });
 

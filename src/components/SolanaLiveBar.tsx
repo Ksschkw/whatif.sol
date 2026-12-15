@@ -512,6 +512,24 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams, onLiveCon
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const onDemo = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ action?: string }>).detail;
+      if (detail?.action === "open-browse") {
+        setBrowseOpen(true);
+        void loadBrowse("trending");
+      } else if (detail?.action === "close-browse") {
+        setBrowseOpen(false);
+      } else if (detail?.action === "load-jup") {
+        setBrowseOpen(false);
+        setAddressInput(SAMPLE_TOKENS[1].address);
+        void runLookup(SAMPLE_TOKENS[1].address);
+      }
+    };
+    window.addEventListener("whatif-demo", onDemo);
+    return () => window.removeEventListener("whatif-demo", onDemo);
+  }, [runLookup]);
+
   const sources = DATA_SOURCES[sim.id] ?? [{ name: "CoinGecko", what: "market data" }];
 
   const toneStyle = (tone: "green" | "amber" | "red" | "neutral") => {

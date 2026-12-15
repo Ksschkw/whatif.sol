@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { HostToSim, SimMetrics, SimResult, SimToHost, SimView } from "@/lib/protocol";
 import { defaultParams, type ParamValue, type SimDef, type SimPreset } from "@/lib/sims";
 import { Control, RunButton, StressGauge } from "./Controls";
@@ -111,11 +111,22 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
     if (ready) post({ type: "SET_THEME", theme });
   }, [theme, ready]);
 
-  const pickView = (v: SimView) => {
+  const pickView = useCallback((v: SimView) => {
     viewRef.current = v;
     setView(v);
     post({ type: "SET_VIEW", view: v });
-  };
+  }, []);
+
+  useEffect(() => {
+    const onDemo = (evt: Event) => {
+      const detail = (evt as CustomEvent<{ view?: SimView }>).detail;
+      if (detail?.view === "scene" || detail?.view === "graph") {
+        pickView(detail.view);
+      }
+    };
+    window.addEventListener("whatif-demo", onDemo);
+    return () => window.removeEventListener("whatif-demo", onDemo);
+  }, [pickView]);
 
   // external "run test" requests (e.g. the model set dials with runTest=true)
   const lastRun = useRef(runSignal);
@@ -185,7 +196,7 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 mb-1">
             <span className="hand text-[15px] shrink-0">Control panel</span>
             {views && (
-              <div className="sm:ml-auto sm:mr-3 flex items-center rounded-full border-[1.25px] border-ink/45 overflow-hidden text-[12px] sm:text-[12.5px] shrink-0" role="group" aria-label="How to show the bench">
+              <div data-demo="view-switch" className="sm:ml-auto sm:mr-3 flex items-center rounded-full border-[1.25px] border-ink/45 overflow-hidden text-[12px] sm:text-[12.5px] shrink-0" role="group" aria-label="How to show the bench">
                 {views.map((v) => (
                   <button
                     key={v}

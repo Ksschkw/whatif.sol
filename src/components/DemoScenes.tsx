@@ -234,32 +234,38 @@ export function SceneCoinGeckoEngine() {
 
       {[254, 315, 376].map((cx, idx) => (
         <g key={cx}>
-          <circle cx={cx} cy="86" r="18" fill="#fff6c7" stroke="#1d1f24" strokeWidth="1.8" />
-          <path d={`M${cx - 11} 92 A 13 13 0 0 1 ${cx + 11} 92`} fill="none" stroke="#23336b" strokeWidth="1.3" />
+          <circle cx={cx} cy="82" r="17" fill="#fff6c7" stroke="#1d1f24" strokeWidth="1.8" />
+          <path d={`M${cx - 10} 88 A 12 12 0 0 1 ${cx + 10} 88`} fill="none" stroke="#23336b" strokeWidth="1.3" />
           <line
             x1={cx}
-            y1="88"
+            y1="84"
             x2={cx + (idx === 0 ? 10 : idx === 1 ? -11 : 7)}
-            y2={88 - (idx === 1 ? 8 : 11)}
+            y2={84 - (idx === 1 ? 8 : 11)}
             stroke="#d9381e"
             strokeWidth="2.2"
             strokeLinecap="round"
           />
-          <circle cx={cx} cy="88" r="2.5" fill="#1d1f24" />
+          <circle cx={cx} cy="84" r="2.4" fill="#1d1f24" />
         </g>
       ))}
-      <text x="315" y="121" textAnchor="middle" fontSize="7.4" fontFamily="monospace" fill="#4a4f5a">
-        Type dials · Zero LLM guesses
+      <text x="315" y="114" textAnchor="middle" fontSize="7.4" fontFamily="monospace" fill="#4a4f5a">
+        48h Speed + Accel · Picture / Graph
       </text>
 
-      <rect x="236" y="138" width="158" height="62" rx="5" fill="rgba(46,125,79,0.12)" stroke="#2e7d4f" strokeWidth="1.8" />
-      <text x="315" y="159" textAnchor="middle" fontSize="9.8" fontWeight="700" fontFamily="monospace" fill="#2e7d4f">
+      {/* Price Motion Physics badge inside panel */}
+      <rect x="236" y="124" width="158" height="22" rx="3" fill="rgba(217,56,30,0.09)" stroke="#d9381e" strokeWidth="1.2" />
+      <text x="315" y="138" textAnchor="middle" fontSize="7.4" fontFamily="monospace" fontWeight="700" fill="#d9381e">
+        WARN: Falling Faster (48h)
+      </text>
+
+      <rect x="236" y="152" width="158" height="54" rx="5" fill="rgba(46,125,79,0.12)" stroke="#2e7d4f" strokeWidth="1.8" />
+      <text x="315" y="172" textAnchor="middle" fontSize="9.8" fontWeight="700" fontFamily="monospace" fill="#2e7d4f">
         GREEN / AMBER / RED
       </text>
-      <text x="315" y="176" textAnchor="middle" fontSize="7.3" fontFamily="monospace" fill="#1d1f24">
-        Speed + Slippage + Authorities
+      <text x="315" y="188" textAnchor="middle" fontSize="7.3" fontFamily="monospace" fill="#1d1f24">
+        Depth + Authorities + Velocity
       </text>
-      <text x="315" y="191" textAnchor="middle" fontSize="8" fontFamily="monospace" fill="#23336b">
+      <text x="315" y="199" textAnchor="middle" fontSize="7.3" fontFamily="monospace" fill="#23336b">
         + Shareable Solana Blink
       </text>
 
@@ -401,9 +407,9 @@ export function SceneMyChecks() {
 export function SceneClosingSummary() {
   const pillars = [
     { tag: "COINGECKO DEMO API", text: "Token browse, pools, 48h speed/accel, 30d OHLCV, FX & RWAs", tone: "border-green text-green bg-green/10" },
-    { tag: "PICTURE / GRAPH + AI", text: "Live-token AI agent, type-in dials & toggleable charts", tone: "border-navy text-navy bg-navy-soft" },
+    { tag: "PICTURE / GRAPH + DIALS", text: "Live-token AI agent, type-in dials & interactive chart toggle", tone: "border-navy text-navy bg-navy-soft" },
     { tag: "ZERO-HALLUCINATION", text: "Deterministic sandboxed math separated from AI reasoning", tone: "border-red text-red bg-red/10" },
-    { tag: "SOLANA + MY CHECKS", text: "Mainnet RPC authorities, multi-wallet read-only, Blinks & rules", tone: "border-ink text-ink bg-note" },
+    { tag: "SOLANA + MY CHECKS", text: "Mainnet RPC authorities, Phantom/Solflare, Blinks & rules", tone: "border-ink text-ink bg-note" },
   ];
 
   const gallery = [

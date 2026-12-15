@@ -30,6 +30,8 @@ interface DemoStep {
   readonly simId?: string;
   readonly params?: Record<string, ParamValue>;
   readonly runTest?: boolean;
+  readonly demoAction?: "open-browse" | "close-browse" | "load-jup";
+  readonly demoView?: "scene" | "graph";
   readonly mobileTab?: "chat" | "bench";
   readonly chatCallout?: { readonly ask: string; readonly reply: string };
 }
@@ -46,6 +48,8 @@ const DEMO_STEPS: readonly DemoStep[] = [
     storyScene: "blind_trap",
     editorialImage: "rug-detective",
     simId: "solana_preswap",
+    demoAction: "close-browse",
+    demoView: "scene",
   },
   {
     id: "act1-spot-thin",
@@ -53,7 +57,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     badge: "THIN POOL + FREEZE",
     title: "BEFORE YOU SPEND $500",
     caption: "$500 into a $6k pool with active freeze triggers ~14% slippage.",
-    durationMs: 9000,
+    durationMs: 8000,
     kind: "spotlight",
     targetSelector: '[data-demo="live-bar"]',
     simId: "solana_preswap",
@@ -66,6 +70,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
       mintRevoked: false,
       freezeRevoked: false,
     },
+    demoView: "scene",
     mobileTab: "bench",
   },
   {
@@ -74,7 +79,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     badge: "HIGH RUG RISK CAUGHT",
     title: "THE BIG RED TEST",
     caption: "WhatIf.sol flags Freeze Authority active before you lose a cent.",
-    durationMs: 8000,
+    durationMs: 7000,
     kind: "spotlight",
     targetSelector: '[data-tour="run"]',
     simId: "solana_preswap",
@@ -86,23 +91,37 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "ACT 2 · WHATIF.SOL",
     badge: "COINGECKO + PRICE MOTION",
     title: "COINGECKO DATA + SPEED MATH",
-    caption: "Live CoinGecko Demo API feeds pool depth, 48h price velocity, and Solana RPC into sandboxed math.",
-    durationMs: 9000,
+    caption: "Live CoinGecko Demo API feeds pool depth, 48h price speed/accel, and Solana RPC into math.",
+    durationMs: 8000,
     kind: "story",
     storyScene: "coingecko_engine",
     editorialImage: "gecko-guide",
     simId: "solana_preswap",
   },
   {
+    id: "act2-spot-browse",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "TRENDING TOKEN BROWSER",
+    title: "BROWSE TRENDING TOKENS LIVE",
+    caption: "Pick any trending or top-traded Solana pool pulled live from CoinGecko.",
+    durationMs: 8000,
+    kind: "spotlight",
+    targetSelector: '[data-demo="token-browser"], [data-demo="browse-tokens-btn"]',
+    simId: "solana_preswap",
+    demoAction: "open-browse",
+    mobileTab: "bench",
+  },
+  {
     id: "act2-spot-safe-jup",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "SAFE + PRICE MOTION",
-    title: "BROWSE, SEARCH OR CLICK JUP",
-    caption: "Jupiter passes with $450k depth, revoked mint/freeze, and live CoinGecko velocity badges.",
+    badge: "SAFE + SPEED BADGES",
+    title: "LIVE JUP CHECK + PRICE VELOCITY",
+    caption: "Pulls real pool depth, mint/freeze RPC status, and 48h Price Speed & Acceleration badges.",
     durationMs: 10000,
     kind: "spotlight",
-    targetSelector: '[data-demo="sample-jup"]',
+    targetSelector: '[data-demo="live-badges"], [data-demo="sample-jup"]',
     simId: "solana_preswap",
+    demoAction: "load-jup",
     params: {
       tradeUsd: 250,
       liquidityUsd: 450000,
@@ -116,35 +135,36 @@ const DEMO_STEPS: readonly DemoStep[] = [
     mobileTab: "bench",
     chatCallout: {
       ask: "Is JUP safe for a $250 swap?",
-      reply: "Clear: $450k pool depth (~0.11% slippage) and both authorities revoked.",
+      reply: "Clear: live CoinGecko depth + revoked authorities + steady velocity.",
     },
   },
   {
     id: "act2-spot-agent",
     actLabel: "ACT 2 · WHATIF.SOL",
     badge: "LIVE-TOKEN AI AGENT",
-    title: "ASK IN PLAIN ENGLISH",
-    caption: "The agent knows your live loaded token, runs CoinGecko + Solana RPC tools, and saves rules.",
-    durationMs: 10000,
+    title: "CHAT KNOWS THE LIVE TOKEN",
+    caption: "The AI already sees whichever token you loaded, calls CoinGecko/RPC tools, and saves rules.",
+    durationMs: 9000,
     kind: "spotlight",
     targetSelector: '[data-tour="chat"]',
     simId: "solana_preswap",
     mobileTab: "chat",
     chatCallout: {
-      ask: "Agent, inspect $JUP & check my $50k limit.",
-      reply: "Verified $450k depth & revoked authorities on Solana RPC; matched your saved rules.",
+      ask: "Agent, inspect this loaded token against my $50k limit.",
+      reply: "Matched your live token context on CoinGecko + Solana RPC; within saved rules.",
     },
   },
   {
     id: "act2-spot-blink",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "SOLANA BLINK + GRAPH",
-    title: "SHARE & SIGN ONCHAIN RECEIPTS",
-    caption: "Flip between Picture and Graph anytime, or copy /api/actions/token-check for a Solana Blink.",
-    durationMs: 9000,
+    badge: "PICTURE -> GRAPH + BLINK",
+    title: "GRAPH MODE & SOLANA BLINK",
+    caption: "Watch the bench flip cleanly to Graph view, or copy /api/actions/token-check for a Blink.",
+    durationMs: 10000,
     kind: "spotlight",
-    targetSelector: '[data-demo="copy-blink-btn"]',
+    targetSelector: '[data-demo="view-switch"], [data-demo="copy-blink-btn"]',
     simId: "solana_preswap",
+    demoView: "graph",
     mobileTab: "bench",
   },
   {
@@ -158,6 +178,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     storyScene: "lp_race",
     editorialImage: "lp-scale",
     simId: "solana_lp",
+    demoView: "scene",
   },
   {
     id: "act2-spot-lp",
@@ -165,10 +186,11 @@ const DEMO_STEPS: readonly DemoStep[] = [
     badge: "+$127 NET AHEAD",
     title: "SOL DROPS -35% OVER 30 DAYS",
     caption: "Projected +$150 trading fees beat -2.26% impermanent loss in Picture or Graph mode.",
-    durationMs: 12000,
+    durationMs: 10000,
     kind: "spotlight",
     targetSelector: '[data-tour="bench"]',
     simId: "solana_lp",
+    demoView: "scene",
     params: {
       depositUsd: 1000,
       poolTvlUsd: 500000,
@@ -202,7 +224,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     badge: "LIVE COINGECKO FX",
     title: "EUR 120 CHECKOUT -> USDC",
     caption: "Verifies token pool liquidity and converts live via /simple/price and /rwas/markets.",
-    durationMs: 12000,
+    durationMs: 10000,
     kind: "spotlight",
     targetSelector: '[data-demo="live-rwa-btn"]',
     simId: "solana_rwa",
@@ -232,12 +254,12 @@ const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act2-spot-wallet",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "WALLET STRESS TEST",
-    title: "STRESS-TEST REAL HOLDINGS",
-    caption: "Discover any Solana wallet extension, load balances, and test against your floor.",
-    durationMs: 12000,
+    badge: "READ-ONLY WALLET CONNECT",
+    title: "CONNECT WALLET · STRESS-TEST",
+    caption: "Discovers Phantom, Solflare & more read-only (never signs), then stress-tests holdings.",
+    durationMs: 10000,
     kind: "spotlight",
-    targetSelector: '[data-tour="bench"]',
+    targetSelector: '[data-demo="wallet-connect-btn"], [data-tour="bench"]',
     simId: "solana_wallet",
     params: {
       portfolioUsd: 2500,
@@ -254,9 +276,9 @@ const DEMO_STEPS: readonly DemoStep[] = [
     id: "act2-spot-memory",
     actLabel: "ACT 2 · WHATIF.SOL",
     badge: "TYPE DIALS + MY CHECKS",
-    title: "TYPE EXACT VALUES · SAVE RULES",
-    caption: "Click any dial to type exact numbers, and save rules like min $50k depth under My checks.",
-    durationMs: 11000,
+    title: "CLICK TO TYPE DIALS · MY CHECKS",
+    caption: "Click any dial number to type exact amounts, and save rules like min $50k depth in My checks.",
+    durationMs: 12000,
     kind: "spotlight",
     targetSelector: '[data-tour="ledger"], [data-tour="controls"]',
     mobileTab: "bench",
@@ -270,7 +292,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "EVERYDAY SOLANA SAFETY",
     badge: "TRY IT LIVE",
     title: "WHATIF.SOL",
-    caption: "Four Solana checks, CoinGecko velocity & FX, Blinks, AI tools & My checks — try it free.",
+    caption: "Four Solana checks, CoinGecko velocity & FX, Picture/Graph, Blinks, AI tools & My checks.",
     durationMs: 15000,
     kind: "story",
     storyScene: "closing",
@@ -288,10 +310,14 @@ function formatSec(ms: number): string {
 
 function queryVisibleTarget(selector?: string): Element | null {
   if (!selector) return null;
-  const list = document.querySelectorAll(selector);
-  for (const el of list) {
-    const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) return el;
+  // Evaluate comma-separated candidates in priority order rather than document order
+  for (const part of selector.split(",")) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    for (const el of document.querySelectorAll(trimmed)) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) return el;
+    }
   }
   return null;
 }
@@ -398,6 +424,13 @@ export default function DemoDirector({
 
     if (mode !== "app") return;
     const cb = callbacksRef.current;
+    if (currentStep.demoAction || currentStep.demoView) {
+      window.dispatchEvent(
+        new CustomEvent("whatif-demo", {
+          detail: { action: currentStep.demoAction, view: currentStep.demoView },
+        }),
+      );
+    }
     if (currentStep.mobileTab) cb.onSwitchMobileTab?.(currentStep.mobileTab);
     if (currentStep.simId && currentStep.params) {
       cb.onApplyDials?.(currentStep.simId, currentStep.params, Boolean(currentStep.runTest));
@@ -427,15 +460,33 @@ export default function DemoDirector({
   }, [currentStep]);
 
   useEffect(() => {
-    const t1 = setTimeout(measure, 120);
-    const t2 = setTimeout(measure, 420);
+    let ro: ResizeObserver | null = null;
+    const syncAndObserve = () => {
+      measure();
+      if (!ro && currentStep.kind === "spotlight" && typeof ResizeObserver !== "undefined") {
+        const el = queryVisibleTarget(currentStep.targetSelector);
+        if (el) {
+          ro = new ResizeObserver(() => {
+            setTargetRect(el.getBoundingClientRect());
+          });
+          ro.observe(el);
+        }
+      }
+    };
+    const t1 = setTimeout(syncAndObserve, 120);
+    const t2 = setTimeout(syncAndObserve, 450);
+    const t3 = setTimeout(syncAndObserve, 1150);
+    const t4 = setTimeout(syncAndObserve, 2200);
     window.addEventListener("resize", measure);
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
+      clearTimeout(t3);
+      clearTimeout(t4);
+      ro?.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [measure]);
+  }, [measure, currentStep]);
 
   // Zero-click autonomous timer loop
   useEffect(() => {
@@ -604,12 +655,12 @@ export default function DemoDirector({
                 <div className="flex gap-1">
                   {[
                     { label: "Act 1", idx: 0 },
-                    { label: "Pre-Swap", idx: 3 },
-                    { label: "AI Agent", idx: 5 },
-                    { label: "LP vs Hold", idx: 7 },
-                    { label: "Pay/RWA", idx: 9 },
-                    { label: "Memory", idx: 11 },
-                    { label: "Summary", idx: 14 },
+                    { label: "Browse", idx: 4 },
+                    { label: "AI Agent", idx: 6 },
+                    { label: "LP vs Hold", idx: 8 },
+                    { label: "Pay/RWA", idx: 10 },
+                    { label: "My checks", idx: 12 },
+                    { label: "Summary", idx: 15 },
                   ].map((pill) => (
                     <button
                       key={pill.label}

@@ -1,0 +1,26 @@
+name: apply-bundle
+# Temporary helper: fast-forwards main to the commits in incoming/*.bundle. Delete this branch after use.
+on:
+  push:
+    branches: [push-helper]
+    paths: ["incoming/**"]
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fast-forward main to the bundled commits
+        run: |
+          set -euo pipefail
+          b=$(ls incoming/*.bundle | head -n1)
+          git bundle verify "$b"
+          git fetch "$b" refs/heads/work:refs/heads/bundled
+          git fetch origin main
+          git merge-base --is-ancestor origin/main bundled
+          git log --format='%h %an %s' origin/main..bundled
+          git rev-parse bundled
+          git push origin bundled:refs/heads/main

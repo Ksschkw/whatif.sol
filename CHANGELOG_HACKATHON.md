@@ -2,7 +2,7 @@
 
 **Project:** WhatIf.sol
 **Track:** Consumer Apps (CoinGecko Long Tail Hackathon)
-**Repository:** `https://github.com/Ksschkw/playbook`
+**Repository:** `https://github.com/Ksschkw/whatif.sol`
 **Base Repository:** Forked from `GunroarCannon/playbook` by `@therealgunroar` (Walrus Session 8 winner)
 
 Every feature listed below was added after 1 Dec as a distinct, layered extension for the CoinGecko Long Tail Hackathon.
@@ -45,11 +45,20 @@ Every feature listed below was added after 1 Dec as a distinct, layered extensio
 - Created `src/components/SolanaLiveBar.tsx` with Phantom/Solflare browser wallet connect, one-click sample tokens (`SOL`, `JUP`, `BONK`, `PYUSD`), live CoinGecko + Solana RPC dial auto-fill, Blink URL copy, and `Powered by CoinGecko API` attribution.
 - Integrated `SolanaLiveBar` into `src/components/Workbench.tsx`, added Solana bench icons in `src/components/Doodles.tsx`, set `solana_preswap` as default bench + added Solana starter prompts in `src/components/App.tsx`, and added CoinGecko attribution to `src/components/Landing.tsx` and About settings.
 
-### 5. WhatIf.sol Rebrand, Plain-English UX, Live CoinGecko FX & 2:45 Demo Director
+### 5. WhatIf.sol Rebrand, Plain-English UX, Live CoinGecko FX & 2:30 Demo Director
 - Added plain-English token name & ticker search (`GET /api/solana/token-search` via CoinGecko `/onchain/search/pools` with GeckoTerminal fallback) so everyday users can type `"bonk"` or `"jup"` instead of hunting contract addresses.
 - Added live CoinGecko USDC-to-fiat conversion (`GET /api/solana/fiat-rates` across `EUR`, `GBP`, `CAD`, `AUD`, `MYR`, `NGN`, `PHP`) wired into `public/sims/solana_rwa.html` (`liveFxUsdPerUnit`) and `src/components/SolanaLiveBar.tsx`.
-- Rebranded the full experience from Playbook to **WhatIf.sol** across `src/app/layout.tsx`, `src/components/Landing.tsx`, `src/components/App.tsx`, `src/components/Tour.tsx`, `src/components/Login.tsx`, and `src/lib/prompts.ts`, crediting `GunroarCannon/playbook` (`@therealgunroar`) and linking `https://github.com/Ksschkw/playbook`.
+- Rebranded the full experience from Playbook to **WhatIf.sol** across `src/app/layout.tsx`, `src/components/Landing.tsx`, `src/components/App.tsx`, `src/components/Tour.tsx`, `src/components/Login.tsx`, and `src/lib/prompts.ts`, crediting `GunroarCannon/playbook` (`@therealgunroar`) and linking the base repository.
 - Generated custom hand-drawn editorial artwork (`public/brand/whatif-logo.jpg`, `public/demo/gecko-guide.jpg`, `public/demo/rug-detective.jpg`) and replaced generic landing sections with Solana Pre-Swap, LP Reality Check, Wallet Shock, Checkout Slippage, and RWA Hedge visuals.
-- Built an interactive 2:45 **Demo Director** (`src/components/DemoDirector.tsx`, `Watch 2:45 Demo` button) featuring animated cursor glide, live DOM spotlighting, pre-populated simulated AI chat callouts (works even without a live LLM key), and Pause/Play/Beat-jump/Clean Record (`H`) controls.
+- Built an interactive 2:30 **Demo Director** (`src/components/DemoDirector.tsx`, `Watch 2:30 Demo` button) featuring animated cursor glide, live DOM spotlighting, pre-populated simulated AI chat callouts (works even without a live LLM key), and Pause/Play/Beat-jump/Clean Record (`H`) controls.
 - Made Vercel serverless persistence work with zero external Postgres database (`DATABASE_URL` optional via `/tmp` fallback in `src/lib/db.ts` and `src/core/database.ts`).
 - Verified full architecture check, code hygiene, secret scan, 35 tests (including break-the-code verification), TypeScript strict check, ESLint, and Next.js production build.
+
+### 6. Solana-Only Focus, My Checks, Consistent Ink Style and Data Labels (15 Dec)
+- Removed the 22 non-Solana benches and the shelf tabs; the Pre-swap check is now the first thing users see.
+- Rewrote the four Solana benches for newcomers: each opens with one plain question and an everyday comparison (`public/sims/solana_kit.js`), with the reasoning in `docs/DESIGN_PHILOSOPHY.md`.
+- Removed Walrus Memory. Saved rules and results now live in the app database as **My checks** (`src/lib/memory.ts`), applied to every later check.
+- Redrew the landing and app pictures as theme-aware ink masks (`public/ink/*.png`, `InkArt` in `src/components/Doodles.tsx`) and replaced colour emoji with icons.
+- Added a LIVE or SAMPLE badge and a "Data from" strip with CoinGecko attribution under every live lookup (`src/components/SolanaLiveBar.tsx`).
+- 36 tests, architecture check, TypeScript and production build all pass.
+

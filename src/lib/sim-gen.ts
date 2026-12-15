@@ -118,7 +118,7 @@ Param: {"key": camelCase, "label": max 18 chars, "control": "dial"|"fader"|"togg
 Dials for the 1-3 key numbers, faders for other numbers. Always include a target or limit so a test can pass or fail. Every param must change the outcome.
 
 ## Code (js)
-Runs in a sandboxed iframe with one canvas. Globals: PARAMS and Bench. No DOM, fetch, libraries or imports. Start with a 2-4 line comment (system, equations, pass rule). Call once:
+Runs in a sandboxed iframe with one canvas. Globals: PARAMS, Bench and D (the same D that draw gets). No DOM, fetch, libraries or imports. Start with a 2-4 line comment (system, equations, pass rule). Call once:
 Bench.init({ params: PARAMS, onParams(p) {...}, onRun(p) {...}, draw(D, p, dt, t) {...} })
 - Use +p.key for numbers (they may be strings). Selects are strings, toggles booleans.
 - onParams: recompute a projection and call Bench.metrics({ stressRatio: 0..1.5 (>= 1 fails), label: one short line }).

@@ -501,6 +501,8 @@
     if (started && e.data && e.data.type === "HELLO") post({ type: "SIM_READY" });
   });
 
+  // D is also a global, so a sim that calls D.fmt() outside draw() still works.
+  window.D = D;
   window.Bench = {
     D,
     init(opts) {

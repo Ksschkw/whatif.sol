@@ -1,23 +1,9 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ParamValue, SimDef } from "@/lib/sims";
 import Icon from "./Icon";
-
-interface SolanaProvider {
-  isPhantom?: boolean;
-  isSolflare?: boolean;
-  publicKey?: { toString(): string } | null;
-  connect: () => Promise<{ publicKey?: { toString(): string } }>;
-  disconnect?: () => Promise<void>;
-}
-
-declare global {
-  interface Window {
-    solana?: SolanaProvider;
-    solflare?: SolanaProvider;
-  }
-}
+import { listWallets, rememberWallet, rememberedWallet, startWalletDiscovery, walletErrorText, type WalletOption } from "@/lib/solana-wallets";
 
 /** What the AI is told about the live numbers on the bench, so it talks about the real token. */
 export interface LiveContext {
@@ -194,28 +180,68 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams, onLiveCon
     }
   };
 
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const [walletChoices, setWalletChoices] = useState<WalletOption[] | null>(null);
+  const activeWallet = useRef<WalletOption | null>(null);
+
+  const afterConnect = (connectedKey: string) => {
+    setWalletAddress(connectedKey);
+    rememberWallet(connectedKey);
+    if (sim.id === "solana_wallet") {
+      setAddressInput(connectedKey);
+      void runLookup(connectedKey);
+    } else if (sim.id === "solana_preswap") {
+      void loadHeldTokens(connectedKey);
+    }
+  };
+
+  const connectTo = async (option: WalletOption) => {
+    setWalletChoices(null);
+    setErrorNote(null);
+    setConnecting(option.name);
+    setStatusNote(`Waiting for ${option.name}. Approve the connection in its popup (it only shares your address).`);
+    try {
+      const key = await option.connect();
+      activeWallet.current = option;
+      setStatusNote(`Connected to ${option.name}, read only: ${key.slice(0, 4)}...${key.slice(-4)}.`);
+      afterConnect(key);
+    } catch (error) {
+      setStatusNote(null);
+      setErrorNote(walletErrorText(error, option.name));
+    } finally {
+      setConnecting(null);
+    }
+  };
+
   const connectWallet = async () => {
     setErrorNote(null);
-    const provider = window.solana ?? window.solflare;
-    if (!provider) {
-      setErrorNote("No browser Solana wallet extension detected. Paste any Solana address or click Try sample wallet.");
+    if (connecting) return;
+    // Wallets can announce themselves a moment after the page loads, so give them a short beat.
+    let options = listWallets();
+    if (!options.length) {
+      await new Promise((r) => setTimeout(r, 400));
+      options = listWallets();
+    }
+    if (!options.length) {
+      setErrorNote(
+        "No Solana wallet found in this browser. Install or unlock Phantom, Solflare or Backpack, or paste any Solana address, or click Try sample wallet.",
+      );
       return;
     }
-    try {
-      const response = await provider.connect();
-      const connectedKey = response?.publicKey?.toString() ?? provider.publicKey?.toString() ?? null;
-      if (connectedKey) {
-        setWalletAddress(connectedKey);
-        if (sim.id === "solana_wallet") {
-          setAddressInput(connectedKey);
-          void runLookup(connectedKey);
-        } else if (sim.id === "solana_preswap") {
-          void loadHeldTokens(connectedKey);
-        }
-      }
-    } catch {
-      setErrorNote("Wallet connection was cancelled. You can reconnect anytime or paste an address manually.");
+    if (options.length === 1) {
+      await connectTo(options[0]);
+      return;
     }
+    setWalletChoices(options);
+  };
+
+  const disconnectWallet = async () => {
+    await activeWallet.current?.disconnect();
+    activeWallet.current = null;
+    rememberWallet(null);
+    setWalletAddress(null);
+    setHeldTokens([]);
+    setStatusNote("Wallet disconnected.");
   };
 
   /** After connecting on the swap check, list the tokens the wallet holds so each can be tested in one click. */
@@ -470,6 +496,21 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams, onLiveCon
     }
   };
 
+  // Start listening for wallets as soon as the bar shows, so the list is ready when Connect is pressed.
+  // A wallet connected on another bench stays connected here (read only, for this browser tab).
+  useEffect(() => {
+    startWalletDiscovery();
+    const timer = setTimeout(() => {
+      const saved = rememberedWallet();
+      if (!saved) return;
+      setWalletAddress(saved);
+      if (sim.id === "solana_wallet") setAddressInput(saved);
+      else if (sim.id === "solana_preswap") void loadHeldTokens(saved);
+    }, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const sources = DATA_SOURCES[sim.id] ?? [{ name: "CoinGecko", what: "market data" }];
 
   const toneStyle = (tone: "green" | "amber" | "red" | "neutral") => {
@@ -526,15 +567,35 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams, onLiveCon
           </button>
         )}
 
-        <button
-          data-demo="wallet-connect-btn"
-          onClick={() => void connectWallet()}
-          className="border border-dashed border-ink/45 hover:border-ink rounded px-2 py-1 text-[12px] flex items-center gap-1.5 shrink-0"
-          title="Connect Phantom or Solflare browser wallet"
-        >
-          <Icon name="lock" className="text-navy" />
-          {walletAddress ? `${walletAddress.slice(0, 4)}...${walletAddress.slice(-4)}` : "Connect Wallet"}
-        </button>
+        {walletAddress ? (
+          <span className="flex items-center gap-1 shrink-0" data-demo="wallet-connected">
+            <span
+              className="border border-green/60 bg-green/10 text-green rounded px-2 py-1 text-[12px] flex items-center gap-1.5 mono"
+              title={`Connected (read only): ${walletAddress}`}
+            >
+              <Icon name="lock" />
+              {`${walletAddress.slice(0, 4)}...${walletAddress.slice(-4)}`}
+            </span>
+            <button
+              onClick={() => void disconnectWallet()}
+              className="text-[11px] text-ink-3 hover:text-ink underline underline-offset-2 px-1"
+              title="Forget this wallet"
+            >
+              Disconnect
+            </button>
+          </span>
+        ) : (
+          <button
+            data-demo="wallet-connect-btn"
+            onClick={() => void connectWallet()}
+            disabled={Boolean(connecting)}
+            className="border border-dashed border-ink/45 hover:border-ink rounded px-2 py-1 text-[12px] flex items-center gap-1.5 shrink-0 disabled:opacity-60"
+            title="Connect a Solana browser wallet (read only)"
+          >
+            <Icon name="lock" className="text-navy" />
+            {connecting ? `Waiting for ${connecting}...` : "Connect Wallet"}
+          </button>
+        )}
 
         {sim.id === "solana_preswap" && (
           <button
@@ -547,6 +608,28 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams, onLiveCon
           </button>
         )}
       </div>
+
+      {walletChoices && (
+        <div data-demo="wallet-picker" className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 rounded border border-dashed border-navy/50 bg-note/60">
+          <span className="text-[11.5px] text-ink-2">Pick your wallet:</span>
+          {walletChoices.map((option) => (
+            <button
+              key={option.id}
+              onClick={() => void connectTo(option)}
+              className="flex items-center gap-1.5 text-[12px] px-2 py-0.5 border border-ink/35 hover:border-ink rounded bg-paper"
+            >
+              {option.icon ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={option.icon} alt="" className="w-4 h-4 rounded-sm" />
+              ) : null}
+              {option.name}
+            </button>
+          ))}
+          <button onClick={() => setWalletChoices(null)} className="text-[11px] text-ink-3 hover:text-ink underline underline-offset-2 ml-auto">
+            Cancel
+          </button>
+        </div>
+      )}
 
       {loaded && (
         <div

@@ -27,6 +27,12 @@ describe("core/config loadConfig", () => {
     assert.equal(loaded.coingeckoBaseUrl, "https://api.coingecko.com/api/v3");
   });
 
+  it("treats a key with no tier as the free Demo key", () => {
+    const loaded = loadConfig({ COINGECKO_API_KEY: "test-demo-key-5678" });
+    assert.equal(loaded.coingeckoTier, "demo");
+    assert.equal(loaded.coingeckoBaseUrl, "https://api.coingecko.com/api/v3");
+  });
+
   it("falls back to public_fallback when COINGECKO_API_KEY is empty", () => {
     const loaded = loadConfig({
       COINGECKO_API_KEY: "   ",

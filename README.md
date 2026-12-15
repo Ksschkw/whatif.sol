@@ -42,7 +42,7 @@ All calls run server-side in `src/crud/coingecko_market_crud.ts`.
 | Checkout FX | `/simple/price` |
 | Tokenized stocks | `/rwas/markets` (falls back to `/coins/markets?category=tokenized-stock`) |
 
-Works with an Analyst/Pro key (`COINGECKO_API_TIER=pro`) or a Demo key, and falls back to the public feed with no key.
+**Key setup.** A free CoinGecko Demo key is enough: create one on the [Demo plan](https://www.coingecko.com/en/api/pricing), then set `COINGECKO_API_KEY` and `COINGECKO_API_TIER=demo` (in `.env.local`, or in Vercel's environment variables). A paid or Analyst key uses `COINGECKO_API_TIER=pro` and also unlocks top-holder data. With no key the app still runs on the keyless GeckoTerminal feed, and the data line under each check says so.
 
 ## Run it
 
@@ -54,7 +54,7 @@ cd whatif.sol
 pnpm install
 cp .env.example .env.local   # add COINGECKO_API_KEY, AUTH_SECRET, optional GROQ_API_KEY
 pnpm dev                     # http://localhost:3000/?sandbox=1
-pnpm test                    # architecture checks + 36 tests
+pnpm test                    # architecture checks + 37 tests
 pnpm build
 ```
 

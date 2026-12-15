@@ -60,5 +60,5 @@ Every feature listed below was added after 1 Dec as a distinct, layered extensio
 - Removed Walrus Memory. Saved rules and results now live in the app database as **My checks** (`src/lib/memory.ts`), applied to every later check.
 - Redrew the landing and app pictures as theme-aware ink masks (`public/ink/*.png`, `InkArt` in `src/components/Doodles.tsx`) and replaced colour emoji with icons.
 - Added a LIVE or SAMPLE badge and a "Data from" strip with CoinGecko attribution under every live lookup (`src/components/SolanaLiveBar.tsx`).
-- 36 tests, architecture check, TypeScript and production build all pass.
+- 37 tests, architecture check, TypeScript and production build all pass.
 

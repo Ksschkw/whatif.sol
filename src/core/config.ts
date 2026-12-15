@@ -47,7 +47,9 @@ function resolveCoinGeckoTier(rawTier: string | undefined, apiKey: string): Coin
   const normalized = (rawTier ?? "").trim().toLowerCase();
   if (normalized === "pro" && apiKey.length > 0) return "pro";
   if (normalized === "demo" && apiKey.length > 0) return "demo";
-  if (apiKey.length > 0) return "pro";
+  // A key with no tier set is treated as the free Demo key, which is what most builders have.
+  // Set COINGECKO_API_TIER=pro for a paid or Analyst key.
+  if (apiKey.length > 0) return "demo";
   return "public_fallback";
 }
 

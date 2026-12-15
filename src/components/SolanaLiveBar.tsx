@@ -533,10 +533,17 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
             {sources.map((src, i) => (
               <span key={src.name}>
                 {i > 0 ? " · " : ""}
-                <span className="text-ink-2">{src.name}</span> ({src.what})
+                <span className="text-ink-2">
+                  {tierLabel === "public_fallback" && src.name.startsWith("CoinGecko")
+                    ? sim.id === "solana_rwa"
+                      ? "CoinGecko keyless API"
+                      : "GeckoTerminal keyless feed (by CoinGecko)"
+                    : src.name}
+                </span>{" "}
+                ({src.what})
               </span>
             ))}
-            {tierLabel === "public_fallback" ? ", free public feed" : ""}, fetched{" "}
+            , fetched{" "}
             {new Date(liveAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Dials you move by hand are your own what-if.
           </span>
         ) : (

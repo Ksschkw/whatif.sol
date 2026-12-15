@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { HostToSim, SimMetrics, SimResult, SimToHost } from "@/lib/protocol";
+import type { HostToSim, SimMetrics, SimResult, SimToHost, SimView } from "@/lib/protocol";
 import { defaultParams, type ParamValue, type SimDef, type SimPreset } from "@/lib/sims";
 import { Control, RunButton, StressGauge } from "./Controls";
 import Icon from "./Icon";
@@ -33,6 +33,10 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
   const [metrics, setMetrics] = useState<SimMetrics | null>(null);
   const [testing, setTesting] = useState(false);
   const [simError, setSimError] = useState<string | null>(null);
+  // Benches that can draw a plain graph as well as their picture say so when they start.
+  const [views, setViews] = useState<SimView[] | null>(null);
+  const [view, setView] = useState<SimView>("scene");
+  const viewRef = useRef<SimView>("scene");
   // The name badge sits over the drawing, so it only shows briefly when a bench opens (and on hover).
   const [badgeFor, setBadgeFor] = useState<string | null>(sim.id);
   useEffect(() => {
@@ -71,6 +75,9 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
         setSimError(null);
         post({ type: "SET_THEME", theme });
         post({ type: "UPDATE_PARAMS", params: dialsRef.current });
+        const vs = Array.isArray(m.views) ? m.views.filter((v): v is SimView => v === "scene" || v === "graph") : [];
+        setViews(vs.length > 1 ? vs : null);
+        if (vs.includes(viewRef.current)) post({ type: "SET_VIEW", view: viewRef.current });
       } else if (m.type === "SIM_METRICS") setMetrics(m.payload);
       else if (m.type === "SIM_RESULT") {
         setTesting(false);
@@ -101,6 +108,12 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
   useEffect(() => {
     if (ready) post({ type: "SET_THEME", theme });
   }, [theme, ready]);
+
+  const pickView = (v: SimView) => {
+    viewRef.current = v;
+    setView(v);
+    post({ type: "SET_VIEW", view: v });
+  };
 
   // external "run test" requests (e.g. the model set dials with runTest=true)
   const lastRun = useRef(runSignal);
@@ -169,6 +182,20 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
         <div className="flex-1 min-w-0 overflow-y-auto px-3 pt-2 pb-3">
           <div className="flex items-center justify-between mb-1">
             <span className="hand text-[15px]">Control panel</span>
+            {views && (
+              <div className="ml-auto mr-3 flex items-center rounded-full border-[1.25px] border-ink/45 overflow-hidden text-[12.5px]" role="group" aria-label="How to show the bench">
+                {views.map((v) => (
+                  <button
+                    key={v}
+                    onClick={() => pickView(v)}
+                    aria-pressed={view === v}
+                    className={`px-2.5 py-[2px] transition-colors ${view === v ? "bg-navy text-sheet" : "text-ink-2 hover:bg-note hover:text-ink"}`}
+                  >
+                    {v === "scene" ? "Picture" : "Graph"}
+                  </button>
+                ))}
+              </div>
+            )}
             <button onClick={onReset} className="hand text-[13px] text-ink-3 hover:text-ink underline decoration-dotted">
               reset to defaults
             </button>

@@ -242,6 +242,36 @@ Bench.init({
       : "Careful: " + (bad.join(", ") || "too many small warnings stack up") + ". Skip it, or try a much smaller amount.";
     SK.plain(D, text, done ? state : "off", done ? (R.passed ? "LOOKS OK" : "RISKY") : null);
   },
+  // The "Graph" view: the same numbers as a plain line chart, picked with the switch in the control panel.
+  graph(D, p, _dt, now) {
+    if (!R) publish(p);
+    const { C } = D;
+    D.grid();
+    const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
+    if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
+    const playing = !!anim && !anim.done, done = !playing;
+    const $ = SK.money, up = playing ? SK.phase(prog, 0.04, 0.92) : 1;
+    const slipAt = (t) => Math.min(100, (t / (R.liquidityUsd / 2 + t)) * 100);
+    const maxT = Math.max(R.tradeUsd * 2.5, R.liquidityUsd * 0.06);
+    const pts = Array.from({ length: 61 }, (_, i) => { const t = (maxT * i) / 60; return [t, slipAt(t)]; });
+    SK.graphView(D, {
+      question: "If I buy this token, can I get my money back out?", now,
+      series: [{ data: pts, color: C.navy, label: "price move for a trade this size" }],
+      opts: { xLabel: "trade size ($)", xMin: 0, xMax: maxT, yMin: 0, target: 5, targetLabel: "5% is too much", upto: up },
+      marks: done ? [{ x: R.tradeUsd, y: R.slippagePct, label: "your " + $(R.tradeUsd) + ": " + R.slippagePct.toFixed(1) + "%", color: R.slippagePct >= 5 ? C.red : C.green }] : [],
+      rows: [
+        ["You swap", $(R.tradeUsd)],
+        ["You get back", "~" + $(R.effectiveReceiveUsd), R.slippagePct >= 5 ? C.red : null],
+        ["Pool size", $(R.liquidityUsd), R.liquidityUsd < 10000 ? C.red : null],
+        ["Top 10 wallets hold", Math.round(R.top10Pct) + "%", R.top10Pct >= 50 ? C.red : null],
+        ["If they sell, price drops", R.whaleDumpDropPct.toFixed(1) + "%"],
+        ["Creator can freeze sells", R.freezeRevoked ? "no" : "yes", R.freezeRevoked ? C.green : C.red],
+        ["Creator can print more", R.mintRevoked ? "no" : "yes", R.mintRevoked ? C.green : C.red],
+        ["Risk score", R.riskScore + " / 100", R.passed ? C.green : C.red],
+      ],
+      plain: [done ? (R.passed ? "You could sell this back without a big loss, and nothing in the token's setup looks dangerous." : "Careful: " + (R.issues[0] || "the risk score is high") + ".") : "Checking the exits...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "LOOKS OK" : "RISKY") : null],
+    });
+  },
 });
 
 function finish(p) {

@@ -149,6 +149,8 @@
       }
       ctx.fillStyle = o.color || C.ink;
       ctx.textAlign = o.align || "left"; ctx.textBaseline = o.baseline || "alphabetic";
+      // halo: a paper-coloured outline so a label stays readable where it crosses a line or an outline
+      if (o.halo && !o.rotate) { ctx.save(); ctx.strokeStyle = C.paper; ctx.lineWidth = 4; ctx.lineJoin = "round"; ctx.globalAlpha = 0.9; ctx.strokeText(str, x, y); ctx.restore(); }
       if (o.rotate) { ctx.save(); ctx.translate(x, y); ctx.rotate(o.rotate); ctx.fillText(str, 0, 0); ctx.restore(); }
       else ctx.fillText(str, x, y);
       const w = ctx.measureText(str).width;
@@ -234,7 +236,7 @@
       if (!(xMax > xMin)) xMax = xMin + 1;
       if (!(yMax > yMin)) yMax = yMin + 1;
       const head = o.title ? 18 : 6;
-      const plot = { x: b.x + 40, y: b.y + head, w: Math.max(20, b.w - 48), h: Math.max(20, b.h - head - (o.xLabel ? 32 : 18)) };
+      const plot = { x: b.x + 40, y: b.y + head, w: Math.max(20, b.w - 48), h: Math.max(20, b.h - head - (o.xLabel ? 40 : 24)) };
       const X = (v) => plot.x + ((v - xMin) / (xMax - xMin)) * plot.w, Y = (v) => plot.y + plot.h - ((v - yMin) / (yMax - yMin)) * plot.h;
       if (o.title) D.text(o.title, b.x, b.y + 12, { size: 12, color: C.ink2, maxW: b.w });
       D.line(plot.x, plot.y + plot.h, plot.x + plot.w, plot.y + plot.h, { width: 1.2, single: true, rough: 0.3 });
@@ -246,7 +248,7 @@
         D.line(plot.x - 3, Y(v), plot.x, Y(v), { width: 1, single: true, rough: 0 });
       }
       for (let v = Math.ceil(xMin / xs) * xs; v <= xMax + 1e-9; v += xs) D.text(D.fmt(v), X(v), plot.y + plot.h + 13, { size: 10, mono: true, align: "center", color: C.ink3 });
-      if (o.xLabel) D.text(o.xLabel, plot.x + plot.w / 2, plot.y + plot.h + 28, { size: 11, align: "center", color: C.ink2, maxW: plot.w });
+      if (o.xLabel) D.text(o.xLabel, plot.x + plot.w / 2, plot.y + plot.h + 29, { size: 11, align: "center", color: C.ink2, maxW: plot.w });
       if (o.target != null && Number.isFinite(+o.target)) {
         const ty = Y(+o.target);
         D.line(plot.x, ty, plot.x + plot.w, ty, { color: C.red, dash: [5, 4], width: 1.3, single: true, rough: 0 });
@@ -274,7 +276,7 @@
       named.forEach((s, k) => {
         const ly = plot.y + 10 + k * 15, col = s.color || [C.navy, C.amber, C.green, C.blue, C.red][series.indexOf(s) % 5];
         D.line(plot.x + 8, ly - 4, plot.x + 24, ly - 4, { color: col, width: 2.2, single: true, rough: 0, dash: s.dash });
-        D.text(s.label, plot.x + 29, ly, { size: 11, color: C.ink2, maxW: plot.w * 0.55 });
+        D.text(s.label, plot.x + 29, ly, { size: 11, color: C.ink2, maxW: plot.w * 0.55, halo: true });
       });
       return { X, Y, plot };
     },
@@ -330,8 +332,9 @@
         if (kind === "flask" && my < y + nh) continue;
         D.line(x + w - 4 - inset - (k % 5 ? 6 : 12), my, x + w - 4 - inset, my, { color: C.ink3, width: 1, single: true, rough: 0 });
       }
-      if (o.label) D.text(o.label, cx, y + h + (kind === "cylinder" ? 22 : 18), { size: 12, align: "center", color: C.ink2, maxW: Math.max(w + 40, 60) });
-      return { w, h };
+      if (o.label) D.text(o.label, cx, y + h + (kind === "cylinder" ? 22 : 18), { size: 12, align: "center", color: C.ink2, maxW: Math.max(w + 40, 60), halo: true });
+      // the inside of the vessel, so a sim can put a coin or icon in it instead of on its outline
+      return { w, h, x, y, cx, cy: y + h / 2, b: y + h, top: y + h - h * level, inner: { x: x + 6, y: y + 6, w: Math.max(0, w - 12), h: Math.max(0, h - 12) } };
     },
 
     /** Dimension line with arrowheads and a label, like a technical drawing. */
@@ -396,7 +399,7 @@
         else ctx.fill(p);
       }
       ctx.restore();
-      if (o.label) D.text(o.label, x, cy + size / 2 + 13, { size: 11, align: "center", color: o.color || C.ink2 });
+      if (o.label) D.text(o.label, x, cy + size / 2 + 13, { size: 11, align: "center", color: o.color || C.ink2, halo: true });
       return { w: w * s, h: size };
     },
 
@@ -416,7 +419,7 @@
         // lying flat (or tipping over, rotated by how far into the fall)
         const a = pose === "fall" ? D.clamp(t, 0, 1) * Math.PI / 2 : Math.PI / 2;
         ctx.save(); ctx.translate(x, y); ctx.rotate(f * a); D.person(0, 0, h, { ...o, pose: "stand", label: undefined }); ctx.restore();
-        if (o.label) D.text(o.label, x, y + 14, { size: 11, align: "center", color: o.color || C.ink2 });
+        if (o.label) D.text(o.label, x, y + 14, { size: 11, align: "center", color: o.color || C.ink2, halo: true });
         return;
       }
       const r = h * 0.12, hip = y - h * 0.45, neck = y - h * 0.78;
@@ -447,7 +450,7 @@
         L(x, sh, x + Math.sin(a) * arm, sh + Math.cos(a) * arm, 4);
         L(x, sh, x - Math.sin(a) * arm, sh + Math.cos(a) * arm, 5);
       }
-      if (o.label) D.text(o.label, x, y + 14, { size: 11, align: "center", color: o.color || C.ink2 });
+      if (o.label) D.text(o.label, x, y + 14, { size: 11, align: "center", color: o.color || C.ink2, halo: true });
     },
 
     /** A generic labelled token for anything without an icon: a hand-drawn circle with initials, caption below. */
@@ -457,7 +460,7 @@
       const words = String(label).trim().split(/[\s-]+/).filter(Boolean);
       const short = (words.length > 1 ? words.slice(0, 2).map((w) => w[0]).join("") : (words[0] || "?").slice(0, 3)).toUpperCase();
       D.text(short, x, y + 1, { size: Math.max(9, r * 0.75), align: "center", baseline: "middle", mono: true, color: col });
-      if (o.caption !== false && label) D.text(o.label || String(label), x, y + r + 13, { size: 11, align: "center", color: col });
+      if (o.caption !== false && label) D.text(o.label || String(label), x, y + r + 13, { size: 11, align: "center", color: col, halo: true });
       return { w: size, h: size };
     },
 
@@ -497,8 +500,11 @@
   // The host says HELLO once the frame has loaded. A sim that already started answers SIM_READY again,
   // in case its first SIM_READY went out before the host was listening.
   let started = false;
+  // A sim that passes graph() to init can be switched between its picture ("scene") and a plain graph view.
+  let views, view = "scene";
+  const ready = () => post(views ? { type: "SIM_READY", views } : { type: "SIM_READY" });
   window.addEventListener("message", (e) => {
-    if (started && e.data && e.data.type === "HELLO") post({ type: "SIM_READY" });
+    if (started && e.data && e.data.type === "HELLO") ready();
   });
 
   // D is also a global, so a sim that calls D.fmt() outside draw() still works.
@@ -507,6 +513,7 @@
     D,
     init(opts) {
       started = true;
+      views = typeof opts.graph === "function" ? ["scene", "graph"] : undefined;
       let params = { ...(opts.params || {}) };
       window.addEventListener("message", (e) => {
         const m = e.data || {};
@@ -515,17 +522,18 @@
           else if (m.type === "RUN_TEST") opts.onRun && opts.onRun(params);
           else if (m.type === "RESET") opts.onReset && opts.onReset(params);
           else if (m.type === "SET_THEME") C = m.theme === "dark" ? DARK : LIGHT;
+          else if (m.type === "SET_VIEW" && views && views.includes(m.view)) view = m.view;
         } catch (err) { post({ type: "SIM_ERROR", message: String(err && err.message || err) }); }
       });
       let last = performance.now();
       function frame(now) {
         const dt = Math.min(0.05, (now - last) / 1000); last = now;
-        try { opts.draw(D, params, dt, now / 1000); }
+        try { (view === "graph" && views ? opts.graph : opts.draw)(D, params, dt, now / 1000); }
         catch (err) { post({ type: "SIM_ERROR", message: String(err && err.message || err) }); return; }
         requestAnimationFrame(frame);
       }
       requestAnimationFrame(frame);
-      post({ type: "SIM_READY" });
+      ready();
       try { opts.onParams && opts.onParams(params); }
       catch (err) { post({ type: "SIM_ERROR", message: String(err && err.message || err) }); }
     },

@@ -218,7 +218,37 @@ Bench.init({
       ? "Even after " + (crash ? "the drop" : "this move") + " you'd hold ~" + $(R.finalUsd) + ", above your " + $(R.targetFloorUsd) + " floor" + (R.stableStart > 0 ? (crash ? ". The steady dollar coins cushion the fall." : ". The dollar coins stay steady either way.") : ".")
       : "Ouch: ~" + $(R.finalUsd) + ", " + $(R.targetFloorUsd - R.finalUsd) + " below your floor. The " + altShare + "% in wild long-tail coins hurts most; add dollar coins to soften it.";
     SK.plain(D, done ? text : crash ? "The storm hits: SOL drops, the wild coins drop harder, the dollar coins stay dry..." : "Sunny day: SOL rises and the wild coins rise faster...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "FLOOR HELD" : "BELOW FLOOR") : null);
-  }
+  },
+  // The "Graph" view: the same numbers as a plain line chart, picked with the switch in the control panel.
+  graph(D, p, _dt, now) {
+    if (!R) publish(p);
+    const { C } = D;
+    D.grid();
+    const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
+    if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
+    const playing = !!anim && !anim.done, done = !playing;
+    const $ = SK.money, up = playing ? SK.phase(prog, 0.04, 0.92) : 1;
+    const pts = [], stable = [];
+    for (let m = -80; m <= 100; m += 4) { pts.push([m, simulate({ ...p, solShockPct: m }).finalUsd]); stable.push([m, R.stableStart]); }
+    SK.graphView(D, {
+      question: "If the market " + (R.solShockPct < 0 ? "crashes" : "rallies") + ", where does my wallet end up?", now,
+      series: [
+        { data: pts, color: C.navy, label: "my whole wallet" },
+        { data: stable, color: C.green, dash: [5, 4], label: "dollar coins alone" },
+      ],
+      opts: { xLabel: "SOL price move (%)", xMin: -80, xMax: 100, yMin: 0, target: R.targetFloorUsd, targetLabel: "my floor " + $(R.targetFloorUsd), upto: up },
+      marks: done ? [{ x: R.solShockPct, y: R.finalUsd, label: (R.solShockPct > 0 ? "+" : "") + R.solShockPct + "%: " + $(R.finalUsd), color: R.passed ? C.green : C.red }] : [],
+      rows: [
+        ["Wallet today", $(R.portfolioUsd)],
+        ["Dollar coins", $(R.stableStart) + " stays " + $(R.stableEnd)],
+        ["SOL", $(R.solStart) + " to " + $(R.solEnd)],
+        ["Long-tail coins", $(R.altStart) + " to " + $(R.altEnd)],
+        ["Ends at", $(R.finalUsd), R.passed ? C.green : C.red],
+        ["Floor", $(R.targetFloorUsd)],
+      ],
+      plain: [done ? (R.passed ? "After a " + R.solShockPct + "% SOL move the wallet is " + $(R.finalUsd) + ", above your " + $(R.targetFloorUsd) + " floor." : "After a " + R.solShockPct + "% SOL move the wallet drops to " + $(R.finalUsd) + ", under your " + $(R.targetFloorUsd) + " floor.") : "Moving SOL from -80% to +100%...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "FLOOR HELD" : "BELOW FLOOR") : null],
+    });
+  },
 });
 
 function finish(p) {

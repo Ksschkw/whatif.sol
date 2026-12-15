@@ -238,7 +238,36 @@ Bench.init({
       ? "Fees (+" + $(R.feesFinal) + ") beat the price-swing cost, so the stall ends " + $(Math.abs(R.diffUsd)) + " ahead of just holding."
       : "The price moved " + R.priceMovePct + "%, so the stall lost " + $(swing) + " to swings but only earned " + $(R.feesFinal) + " in fees. Holding wins by " + $(Math.abs(R.diffUsd)) + ".";
     SK.plain(D, done ? text : "Day " + idx + ": the stall sells the coin that rises and buys the one that falls, and shoppers pay fees.", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "STALL WINS" : "POCKET WINS") : null);
-  }
+  },
+  // The "Graph" view: the same numbers as a plain line chart, picked with the switch in the control panel.
+  graph(D, p, _dt, now) {
+    if (!R) publish(p);
+    const { C } = D;
+    D.grid();
+    const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
+    if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
+    const playing = !!anim && !anim.done, done = !playing;
+    const $ = SK.money, up = playing ? SK.phase(prog, 0.04, 0.92) : 1;
+    const vals = R.series.flatMap((s) => [s.holdVal, s.lpVal]);
+    SK.graphView(D, {
+      question: "Do I earn more lending my coins to a trading pool than just keeping them?", now,
+      series: [
+        { data: R.series.map((s) => [s.d, s.holdVal]), color: C.navy, label: "just holding" },
+        { data: R.series.map((s) => [s.d, s.lpVal]), color: C.green, label: "in the pool (with fees)" },
+      ],
+      opts: { xLabel: "days", xMin: 0, xMax: R.days, yMin: Math.max(0, Math.floor(Math.min(...vals) * 0.9)), upto: up },
+      marks: done ? [{ x: R.days, y: R.lpFinal, label: "pool " + $(R.lpFinal), color: R.passed ? C.green : C.red }] : [],
+      rows: [
+        ["Fees earned", "+" + $(R.feesFinal), C.green],
+        ["Price-swing loss", "-" + R.ilPct.toFixed(1) + "%", C.red],
+        ["Pool ends at", $(R.lpFinal)],
+        ["Holding ends at", $(R.holdFinal)],
+        ["Fee rate per year", R.feeAprPct.toFixed(1) + "%"],
+        ["Pool vs holding", (R.diffUsd >= 0 ? "+" : "-") + $(Math.abs(R.diffUsd)), R.passed ? C.green : C.red],
+      ],
+      plain: [done ? (R.passed ? "Fees beat the price-swing cost: the pool ends " + $(Math.abs(R.diffUsd)) + " ahead of holding." : "Holding wins by " + $(Math.abs(R.diffUsd)) + ": the price swing cost more than the fees paid.") : "Playing out " + R.days + " days...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "POOL WINS" : "HOLD WINS") : null],
+    });
+  },
 });
 
 function finish(p) {

@@ -131,7 +131,8 @@ var D = {
   vessel: function (x, y, w, h, o) {
     o = o || {}; __h(+o.level || 0); __rec("vessel", o.kind || "beaker", x, y, w, h);
     if (o.label) D.text(o.label, x + w / 2, y + h + (o.kind === "cylinder" ? 22 : 18), { size: 12, align: "center", maxW: Math.max(w + 40, 60) });
-    return { w: w, h: h };
+    var lv = Math.max(0, Math.min(1, +o.level || 0));
+    return { w: w, h: h, x: x, y: y, cx: x + w / 2, cy: y + h / 2, b: y + h, top: y + h - h * lv, inner: { x: x + 6, y: y + 6, w: Math.max(0, w - 12), h: Math.max(0, h - 12) } };
   },
   layout: function (o) {
     o = o || {};
@@ -275,6 +276,13 @@ export function lintLayout(snaps: Snap[]): string[] {
       }
     for (const t of texts)
       for (const s of items) if (s.k === "sprite" && inter(t, s) > 0.3 * Math.min(t.w * t.h, s.w * s.h)) add(`${q(t)} is drawn on top of ${q(s)}`, at);
+    // an icon or label half on, half off a vessel sits on its outline: it belongs inside or beside it
+    for (const v of items.filter((b) => b.k === "vessel"))
+      for (const s of items) {
+        if (s.k !== "sprite" && s.k !== "text") continue;
+        const i = inter(s, v);
+        if (i > 0.15 * s.w * s.h && i < 0.85 * s.w * s.h) add(`${q(s)} sits on the outline of the ${v.s}; put it inside it (D.vessel returns .inner) or beside it`, at);
+      }
     const solids = items.filter((b) => b.k === "sprite" || b.k === "vessel");
     for (const c of items.filter((b) => b.k === "chart")) {
       for (const s of solids) if (inter(c, s) > 0.3 * s.w * s.h) add(`${q(s)} is drawn on top of the chart`, at);

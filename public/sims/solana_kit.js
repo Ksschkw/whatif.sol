@@ -271,6 +271,43 @@
       D.text(text || "press RUN TEST to watch it play out", x, y, { size: 11.5, align, color: D.C.ink3 });
     },
 
+    /**
+     * The plain graph view of a bench (the "Graph" switch in the control panel): the question on top, a line chart
+     * with the current setting marked, the key numbers beside it, and the same "In plain words" strip at the bottom.
+     * o: { question, now, series, opts (D.chart options), marks: [{ x, y, label, color }], rows (D.readouts rows), plain: [text, state, stamp] }
+     */
+    graphView(D, o) {
+      const { C, W, ctx } = D;
+      const top = SK.banner(D, o.question, o.now) + 14;
+      const bottom = SK.plain(D, ...o.plain) - 14;
+      const x0 = 16, x1 = W - 16, gap = 20, rows = (o.rows || []).filter(Boolean), lh = 19.5;
+      let cb, rb, fit = rows.length;
+      if (W >= 640) {
+        const rw = Math.min(270, Math.round((x1 - x0) * 0.34));
+        cb = { x: x0, y: top, w: x1 - x0 - rw - gap, h: bottom - top };
+        rb = { x: x1 - rw, y: top + 6, w: rw };
+        fit = Math.max(1, Math.floor((bottom - rb.y) / lh));
+      } else {
+        fit = Math.min(rows.length, Math.max(1, Math.floor(((bottom - top) * 0.38) / lh)));
+        const rh = fit * lh + 4;
+        cb = { x: x0, y: top, w: x1 - x0, h: bottom - top - rh - 10 };
+        rb = { x: x0, y: bottom - rh, w: x1 - x0 };
+      }
+      const ch = D.chart(cb, o.series, o.opts || {});
+      for (const m of o.marks || []) {
+        if (!Number.isFinite(m.x) || !Number.isFinite(m.y)) continue;
+        const px = D.clamp(ch.X(m.x), ch.plot.x, ch.plot.x + ch.plot.w), py = D.clamp(ch.Y(m.y), ch.plot.y, ch.plot.y + ch.plot.h);
+        const col = m.color || C.navy;
+        D.line(px, py, px, ch.plot.y + ch.plot.h, { color: col, dash: [3, 4], width: 1, single: true, rough: 0 });
+        ctx.fillStyle = col; ctx.beginPath(); ctx.arc(px, py, 5, 0, Math.PI * 2); ctx.fill();
+        if (m.label) {
+          const right = px < ch.plot.x + ch.plot.w * 0.6;
+          D.text(m.label, right ? px + 9 : px - 9, py > ch.plot.y + 30 ? py - 9 : py + 18, { size: 11.5, color: col, align: right ? "left" : "right", maxW: ch.plot.w * 0.45, halo: true });
+        }
+      }
+      D.readouts(rb.x, rb.y, rows.slice(0, fit), { w: rb.w, size: 12.5 });
+    },
+
     money(v, d = 0) { return "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); },
   };
   window.SK = SK;

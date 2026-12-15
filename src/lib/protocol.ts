@@ -9,6 +9,8 @@ export type HostToSim =
   | { type: "RUN_TEST" }
   | { type: "RESET" }
   | { type: "SET_THEME"; theme: "light" | "dark" }
+  /** Switch a sim that offers several views (see SIM_READY.views) between its picture and its graph. */
+  | { type: "SET_VIEW"; view: SimView }
   /** Sent when the frame finishes loading: a sim that already started answers SIM_READY again. */
   | { type: "HELLO" };
 
@@ -31,8 +33,10 @@ export type SimResult = {
   metrics?: Record<string, number | string>;
 };
 
+export type SimView = "scene" | "graph";
+
 export type SimToHost =
-  | { type: "SIM_READY" }
+  | { type: "SIM_READY"; views?: SimView[] }
   | { type: "SIM_METRICS"; payload: SimMetrics }
   | { type: "SIM_RESULT"; payload: SimResult }
   | { type: "SIM_ERROR"; message: string };

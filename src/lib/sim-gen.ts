@@ -136,7 +136,7 @@ Every frame: D.grid(); const L = D.layout({ side: 0.45 }) (side: 0 for none). Re
 D.W, D.H, D.C {ink, ink2, ink3, navy, red, blue, amber, green, paper, fill}, D.ctx, D.grid(), D.layout(o), D.line(x1,y1,x2,y2,{color,width,dash,single}), D.rect(x,y,w,h,{fill,hatch,color}), D.circle(cx,cy,r,{fill,color}),
 D.text(s,x,y,{size,color,align,mono,maxW}), D.dim(x1,y1,x2,y2,label), D.stamp(text,x,y,color), D.ground(x1,x2,y),
 D.chart(box, [{data: [y..] or [[x,y]..], color, label, dash}], {title, xLabel, xMin, xMax, yMin, yMax, target, targetLabel, upto: 0..1}),
-D.readouts(x, y, [[label, value, color?]..], {w, size}), D.vessel(x, y, w, h, {kind:"beaker"|"flask"|"tube"|"cylinder"|"tank", level, liquid, bubbles, t, marks, label}),
+D.readouts(x, y, [[label, value, color?]..], {w, size}), D.vessel(x, y, w, h, {kind:"beaker"|"flask"|"tube"|"cylinder"|"tank", level, liquid, bubbles, t, marks, label}) returns {inner, top, cx}: put coins or icons inside .inner, never on the outline; vessels side by side share one scale (level = value / largest value),
 D.fmt(n), D.chem(s), D.lerp(a,b,u), D.clamp(v,lo,hi), D.ease(u), D.rng(seed) (use instead of Math.random).
 Sprites: D.icon(name, x, y, size, {color, flip, rotate, label, anchor:"bottom"}) with names from the given icon list only; D.person(x, y, h, {pose:"stand"|"walk"|"run"|"wave"|"sit"|"carry"|"lie"|"fall", t, facing, label}) for every human; D.token(label, x, y, size) when nothing fits.
 Keep the code under 200 lines.

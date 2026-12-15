@@ -232,6 +232,59 @@ Bench.init({
     const done = !anim || anim.done;
     SK.plain(D, done ? text : (R.mode === "pay" ? (prog < 0.45 ? "Your token goes to the exchange booth and is swapped..." : "The booth hands the shop steady dollars (USDC)...") : "The crypto jar gets rained on; the real-world jar sits under the umbrella..."), done ? state : "off", done ? stamp : null);
   },
+  // The "Graph" view: the same numbers as a plain line chart, picked with the switch in the control panel.
+  graph(D, p, _dt, now) {
+    if (!R) publish(p);
+    const { C } = D;
+    D.grid();
+    const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
+    if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
+    const playing = !!anim && !anim.done, done = !playing;
+    const $ = SK.money, up = playing ? SK.phase(prog, 0.04, 0.92) : 1;
+    if (R.mode === "pay") {
+      const slipAt = (u) => Math.min(100, (u / (R.poolLiquidityUsd / 2 + u)) * 100);
+      const maxU = Math.max(R.settlementUsdc * 2.5, R.poolLiquidityUsd * 0.05);
+      const pts = Array.from({ length: 61 }, (_, i) => { const u = (maxU * i) / 60; return [u, slipAt(u)]; });
+      SK.graphView(D, {
+        question: "Can I pay a shop in euros (or naira) using whatever token I hold?", now,
+        series: [{ data: pts, color: C.navy, label: "price move for a bill this size" }],
+        opts: { xLabel: "bill in dollars", xMin: 0, xMax: maxU, yMin: 0, target: R.maxSlippagePct, targetLabel: "my limit " + R.maxSlippagePct + "%", upto: up },
+        marks: done ? [{ x: R.settlementUsdc, y: R.slippagePct, label: "this bill: " + R.slippagePct.toFixed(2) + "%", color: R.passed ? C.green : C.red }] : [],
+        rows: [
+          ["The bill", fmtNum(R.merchantAmount, 2) + " " + R.currency],
+          ["Shop receives", $(R.settlementUsdc, 2) + " USDC"],
+          ["Pool size", $(R.poolLiquidityUsd)],
+          ["Price move", R.slippagePct.toFixed(2) + "%", R.passed ? C.green : C.red],
+          ["Swap cost", $(R.swapCostUsd, 2)],
+          ["I pay in total", $(R.customerPaysUsd, 2)],
+        ],
+        plain: [done ? (R.passed ? "The pool is deep enough: the shop gets clean USDC and the swap costs you about " + $(R.swapCostUsd, 2) + "." : "This pool is too shallow for the bill. Pay with a bigger token, or in USDC directly.") : "Swapping your token for USDC...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "PAID" : "TOO COSTLY") : null],
+      });
+      return;
+    }
+    const mix = [], allCrypto = [];
+    for (let m = -80; m <= 100; m += 4) {
+      mix.push([m, simulate({ ...p, cryptoShockPct: m }).endUsd]);
+      allCrypto.push([m, simulate({ ...p, cryptoShockPct: m, rwaSharePct: 0 }).endUsd]);
+    }
+    SK.graphView(D, {
+      question: "Would stocks, bonds or gold on Solana cushion a crypto crash?", now,
+      series: [
+        { data: mix, color: C.navy, label: "my mix (" + Math.round(R.rwaSharePct) + "% real-world)" },
+        { data: allCrypto, color: C.red, dash: [5, 4], label: "all in crypto" },
+      ],
+      opts: { xLabel: "crypto price move (%)", xMin: -80, xMax: 100, yMin: 0, target: R.portfolioUsd * 0.8, targetLabel: "20% drop limit", upto: up },
+      marks: done ? [{ x: R.cryptoShockPct, y: R.endUsd, label: (R.cryptoShockPct > 0 ? "+" : "") + R.cryptoShockPct + "%: " + $(R.endUsd), color: R.passed ? C.green : C.red }] : [],
+      rows: [
+        ["Start", $(R.portfolioUsd)],
+        ["Real-world part", $(R.rwaUsd)],
+        ["Crypto part", $(R.cryptoUsd)],
+        ["Ends at", $(R.endUsd), R.passed ? C.green : C.red],
+        ["Drop", R.drawdownPct.toFixed(1) + "% (limit 20%)", R.passed ? C.green : C.red],
+      ],
+      plain: [done ? (R.passed ? "The real-world slice softened the crash: you'd lose only " + R.drawdownPct.toFixed(1) + "%." : "You'd lose " + R.drawdownPct.toFixed(1) + "%, past your 20% limit.") : "The crypto weather turns...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "CUSHIONED" : "TOO DEEP") : null],
+    });
+  },
 });
 
 function finish(p) {

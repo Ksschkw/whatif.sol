@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SIMS } from "@/lib/sims";
 import { BenchIcon, Gear, InkArt, SketchDefs } from "./Doodles";
 import EmailSignup from "./EmailSignup";
 import Icon from "./Icon";
+import LiveScene from "./LiveScene";
 import { LoginCard } from "./Login";
 import type { UiIconName } from "./ui-icons";
 
@@ -33,6 +34,8 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       el.style.setProperty("--sy", String(Math.round(sy)));
       el.style.setProperty("--swing", `${(Math.sin(sy / 110) * 26).toFixed(2)}deg`);
       el.style.setProperty("--bounce", (1 + Math.sin(sy / 70) * 0.28).toFixed(3));
+      // the headline's wavy line: slide one full wave per ~60px of scroll, looping seamlessly (the svg repeats every 10%)
+      el.style.setProperty("--wave", `${(-((sy * 0.16) % 50)).toFixed(2)}%`);
     };
     const onScroll = () => {
       if (!frame) frame = requestAnimationFrame(update);
@@ -102,16 +105,16 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
         <div className="min-w-0">
           <div className="fall hand text-navy text-[15px] sm:text-[17px] flex flex-wrap items-center gap-x-1.5 gap-y-0.5" style={v(0)}>
             <BenchIcon simId="solana_preswap" size={26} className="wobble shrink-0" />
-            <span>Solana what-if workbench powered by</span>
+            <span>Solana checks with live data from</span>
             <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline decoration-dotted">
               CoinGecko API
             </a>
           </div>
           <h1 className="fall hand text-[36px] sm:text-[54px] leading-[1.06] mt-3" style={v(80)}>
-            Is that token safe to swap? <span className="text-navy underline decoration-wavy decoration-2 underline-offset-8">Check first</span>, in plain words.
+            Check a Solana token <Squiggle>before you buy</Squiggle>.
           </h1>
           <p className="fall text-[16px] sm:text-[17px] text-ink-2 mt-5 max-w-[34rem]" style={v(160)}>
-            Type a token name like &ldquo;jup&rdquo; or &ldquo;bonk&rdquo;. WhatIf.sol pulls live CoinGecko and Solana figures, runs a visual test of your swap, and tells you with a green, amber or red light whether it looks safe, and why.
+            Type a token like JUP or BONK. You watch your trade play out with live prices, then get a green, amber or red light and the reason in plain words.
           </p>
           <div className="fall flex flex-wrap gap-2.5 sm:gap-3 mt-6 sm:mt-7" style={v(240)}>
             <Link href={cta.href} className="btn-ink px-4 sm:px-5 py-2 text-[16px] sm:text-[18px] bg-note">
@@ -128,7 +131,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             </a>
           </div>
           <p className="fall text-[13px] text-ink-3 mt-4" style={v(300)}>
-            Free. Zero sign-up required to test Solana tokens, Blinks, LP math &amp; wallets.
+            Free. No sign-up needed to try it.
           </p>
         </div>
         <HeroMock />
@@ -153,14 +156,14 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
         <BreakSection />
 
         {/* 3. Graphs */}
-        <Row id="see" side="right" visual={<Graphs />}>
+        <Row id="see" side="right" visual={<SceneTabs />}>
           <Mark />
-          <Kicker icon="chart-line">Zero-hallucination math</Kicker>
-          <H2>Watch slippage, LP fees &amp; shocks play out</H2>
+          <Kicker icon="eye">See it happen</Kicker>
+          <H2>Every check is a little scene you can watch</H2>
           <P>
-            The AI never guesses financial numbers. Every bench runs deterministic JavaScript math fed by live CoinGecko pools, 30-day OHLCV candles, fiat FX rates, and direct Solana RPC account state.
+            Coins flow through the pool, the storm hits your wallet, the shop gets paid or doesn&rsquo;t. The numbers come from real math and live CoinGecko and Solana data, never from the AI guessing.
           </P>
-          <P>When a swap or LP fails your check, WhatIf.sol explains why in everyday English -- and lets you copy a shareable Solana Blink.</P>
+          <P>When a check fails, you get the reason in everyday words and a Blink link you can share.</P>
         </Row>
 
         {/* 4. My checks */}
@@ -199,7 +202,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             Want to test &ldquo;Solana staking vs Raydium LP&rdquo; or &ldquo;how much USDC to hold for airdrop taxes&rdquo;? Describe it in plain words. The AI writes a sandboxed simulation with dials, smoke-tests it in Node VM, and opens it for you.
           </P>
           <P>
-            Combined with hand-inked illustrations and ~900 sketch sprites, complex DeFi checks read like a clean notebook page.
+            It draws with the same kit as the four checks: stick figures, tanks, coins and hundreds of sketch icons, so even a custom check reads like a page from a notebook.
           </P>
         </Row>
 
@@ -246,7 +249,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       <footer className="border-t border-dashed border-ink/30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] text-ink-3 items-center">
           <span className="flex items-center gap-2">
-            <BenchIcon simId="solana_preswap" size={22} /> WhatIf.sol -- built on Playbook for the CoinGecko Long Tail Hackathon
+            <BenchIcon simId="solana_preswap" size={22} /> WhatIf.sol, built on Playbook for the CoinGecko Long Tail Hackathon
           </span>
           <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline hover:text-ink">
             Powered by CoinGecko API
@@ -270,7 +273,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
 // ------------------------------------------------------------------ content
 
 const STEPS: { icon: UiIconName; title: string; body: string; red?: boolean }[] = [
-  { icon: "magnifying-glass", title: "Search any token or wallet", body: "Type \"jup\" or \"bonk\", paste a mint address, or connect Phantom -- no raw explorer tabs." },
+  { icon: "magnifying-glass", title: "Search any token or wallet", body: "Type \"jup\" or \"bonk\", paste a mint address, or connect Phantom. No explorer tabs needed." },
   { icon: "sliders", title: "Live CoinGecko & Solana data", body: "WhatIf.sol pulls pool depth, 30d OHLCV, holder share, and mint/freeze authority straight onto the dials." },
   { icon: "power-off", title: "Press the big red button", body: "Watch the deterministic simulation run. Pass or fail, you get plain-English reasons and a shareable Blink.", red: true },
   { icon: "brain", title: "It remembers your rules", body: "Your safety rules (like min $50k liquidity) are saved in My checks, so every future check starts with them." },
@@ -459,61 +462,89 @@ function ScrollArrow({ wrap }: { wrap: React.RefObject<HTMLDivElement | null> })
 
 // ------------------------------------------------------------------ visuals
 
-/** The hero's bench mock. Scrolling runs a live Pre-Swap Safety Check. */
-function HeroMock() {
-  const [ref, p] = useScrub<HTMLDivElement>("lead");
-  const slip = seg(p, 0.12, 0.85) * 0.12;
-  const pressed = p > 0.04;
-  const done = p >= 0.85;
+/**
+ * A wavy pen line under a phrase. It draws itself on load and its waves slide along as you scroll
+ * (the page sets --sy, the scroll position, on the root).
+ */
+function Squiggle({ children }: { children: ReactNode }) {
   return (
-    <div ref={ref} className="relative">
-      <div className="fall sheet ink-box p-4 sm:p-5 rotate-[0.6deg]" style={v(150, 6)}>
-        <div className="flex items-center justify-between border-b border-dashed border-ink/30 pb-2 mb-3">
+    <span className="relative inline-block text-navy whitespace-nowrap">
+      {children}
+      <span className="absolute left-0 right-0 -bottom-2 h-3 overflow-hidden" aria-hidden>
+        <svg className="pb-squiggle block h-3 w-[200%]" viewBox="0 0 400 12" preserveAspectRatio="none">
+          <path
+            d="M0 6 Q 10 0 20 6 T 40 6 T 60 6 T 80 6 T 100 6 T 120 6 T 140 6 T 160 6 T 180 6 T 200 6 T 220 6 T 240 6 T 260 6 T 280 6 T 300 6 T 320 6 T 340 6 T 360 6 T 380 6 T 400 6"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            vectorEffect="non-scaling-stroke"
+          />
+        </svg>
+      </span>
+    </span>
+  );
+}
+
+/** The hero picture: the real Pre-swap bench, playing a $250 trade on loop. */
+function HeroMock() {
+  return (
+    <div className="relative">
+      <div className="fall sheet ink-box p-2 sm:p-3 rotate-[0.6deg]" style={v(150, 6)}>
+        <div className="flex items-center justify-between px-1 pb-2 mb-1 border-b border-dashed border-ink/30">
           <span className="hand text-[15px] flex items-center gap-2">
-            <Icon name="magnifying-glass" className="text-navy" /> Pre-Swap Safety Check
+            <Icon name="magnifying-glass" className="text-navy" /> Is this token safe for a $250 swap?
           </span>
-          <span className="flex items-center gap-1.5 mono text-[10px] text-green">
-            <Icon name="list-check" className="text-navy" /> MY CHECKS
+          <span className="mono text-[10px] text-green flex items-center gap-1">
+            <span className="w-2 h-2 rounded-full bg-green pb-live-dot" /> LIVE
           </span>
         </div>
-        <div className="flex flex-col gap-3">
-          <div className="fall self-end max-w-[92%] sm:max-w-[85%] bg-note border border-ink/25 shadow-[2px_2px_0_var(--shadow)] px-3 py-1.5 text-[13.5px] sm:text-[14px]" style={v(450, 1)}>
-            Is JUP safe for a $250 swap right now?
-          </div>
-          <div className="fall self-start max-w-full text-[13.5px] sm:text-[14px] leading-relaxed" style={v(700, 0)}>
-            <span className="stamp text-[10.5px] text-blue mr-2 mb-1 inline-block align-middle">RECALLED 3</span>
-            <span>Your rule requires at least $50k liquidity and revoked freeze authority. JUP has $450k pool depth, both authorities revoked, and ~0.11% slippage.</span>
-          </div>
-        </div>
-        <div className="fall mt-3 ink-box-soft bg-sheet-2 p-2.5 flex items-center gap-3" style={v(950, 4)}>
-          <div className="flex-1 min-w-0 flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-[11px] mono">
-              <span className="text-navy">JUP / USDC ($450k liq)</span>
-              <span className={done ? "text-green" : "text-ink-2"}>{slip.toFixed(2)}% slip</span>
-            </div>
-            <div className="flex flex-wrap gap-1">
-              <span className="mono text-[10px] px-1.5 py-0.5 rounded border border-green/50 bg-green/10 text-green">Mint revoked</span>
-              <span className="mono text-[10px] px-1.5 py-0.5 rounded border border-green/50 bg-green/10 text-green">Freeze revoked</span>
-            </div>
-            <span className="text-[10.5px] text-ink-3">Powered by CoinGecko API + Solana RPC</span>
-          </div>
-          <div className="flex flex-col items-center gap-1 shrink-0">
-            <span
-              className={`w-11 h-11 rounded-full bg-red border-[2.5px] border-ink motion-safe:transition-all duration-150 ${
-                pressed ? "translate-y-[3px] shadow-[0_1px_0_var(--ink)]" : "shadow-[0_4px_0_var(--ink)]"
-              }`}
-            />
-            <span className={`mono text-[9px] tracking-wider w-14 text-center ${done ? "text-green" : ""}`}>{done ? "SAFE" : pressed ? "TESTING..." : "RUN TEST"}</span>
-          </div>
-        </div>
-        <div
-          className="bb-stamp absolute right-1 sm:-right-2 -bottom-3 stamp text-[15px] sm:text-[17px] text-green bg-sheet"
-          style={{ opacity: done ? 1 : 0, transform: `rotate(-8deg) scale(${done ? 1 : 1.4})` }}
-          aria-hidden={!done}
-        >
-          SAFE TO SWAP
-        </div>
+        <LiveScene simId="solana_preswap" label="The pre-swap check playing out: a $250 trade through a token's pool" className="aspect-[4/3] sm:aspect-[16/10]" />
       </div>
+      <p className="hand text-[14px] text-ink-3 mt-3 text-center">This is the real check, running right here.</p>
+    </div>
+  );
+}
+
+const SCENES: { id: string; tab: string; icon: UiIconName; caption: string; params?: Record<string, unknown> }[] = [
+  { id: "solana_preswap", tab: "Before a swap", icon: "door-open", caption: "A thin pool with a creator who can still print and lock coins.", params: { tradeUsd: 1500, liquidityUsd: 25000, top10Pct: 62, sellPressurePct: 64, poolAgeDays: 0.5, mintRevoked: false, freezeRevoked: false } },
+  { id: "solana_lp", tab: "Pool income", icon: "store", caption: "Rent your coins to a stall: do the fees beat the price swings?" },
+  { id: "solana_wallet", tab: "Wallet storm", icon: "umbrella", caption: "SOL drops 35%. Dollar coins stay dry under the umbrella." },
+  { id: "solana_rwa", tab: "Pay a shop", icon: "shop", caption: "Pay a 120 euro bill with your token; the shop gets steady dollars." },
+];
+
+/** The four checks as live scenes, one at a time, with tabs. It moves to the next one by itself while you watch. */
+function SceneTabs() {
+  const [i, setI] = useState(0);
+  const [auto, setAuto] = useState(true);
+  useEffect(() => {
+    if (!auto || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setTimeout(() => setI((k) => (k + 1) % SCENES.length), 9000);
+    return () => clearTimeout(t);
+  }, [i, auto]);
+  const sc = SCENES[i];
+  return (
+    <div className="fall sheet ink-box p-2 sm:p-3" style={v(0, -3)}>
+      <div className="flex flex-wrap gap-1.5 mb-2" role="tablist" aria-label="Pick a check to watch">
+        {SCENES.map((t, k) => (
+          <button
+            key={t.id}
+            role="tab"
+            aria-selected={k === i}
+            onClick={() => {
+              setI(k);
+              setAuto(false);
+            }}
+            className={`hand text-[14px] px-2.5 py-1 border rounded-[3px] flex items-center gap-1.5 ${
+              k === i ? "bg-navy text-sheet border-navy" : "border-ink/30 text-ink-2 hover:bg-note"
+            }`}
+          >
+            <Icon name={t.icon} /> {t.tab}
+          </button>
+        ))}
+      </div>
+      <LiveScene key={sc.id} simId={sc.id} params={sc.params} label={`${sc.tab}: ${sc.caption}`} className="aspect-[4/3] sm:aspect-[16/10]" />
+      <p className="hand text-[15px] text-navy mt-2 px-1">{sc.caption}</p>
     </div>
   );
 }
@@ -730,7 +761,8 @@ function SwapCompareVisual({
     <div className="sheet ink-box p-4 flex flex-col gap-3">
       <div className={`ink-box-soft p-3 ${thinFailed ? "border-red bg-red/5" : "bg-sheet-2"}`}>
         <div className="flex items-center justify-between gap-2">
-          <span className="hand text-[15px]">Thin Memecoin ($6k pool, active freeze)</span>
+          <PoolTank level={Math.max(0.08, 0.7 - thinSlip / 100)} bad={thinFailed} />
+          <span className="hand text-[15px] flex-1">Thin memecoin ($6k pool, creator can freeze)</span>
           <span className={`mono text-[12px] ${thinFailed ? "text-red font-semibold" : "text-ink-2"}`}>
             -{thinSlip.toFixed(1)}% slip
           </span>
@@ -746,7 +778,8 @@ function SwapCompareVisual({
 
       <div className="ink-box-soft p-3 bg-sheet-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="hand text-[15px]">Liquid Token ($450k pool, authorities revoked)</span>
+          <PoolTank level={0.85 - deepSlip / 100} />
+          <span className="hand text-[15px] flex-1">Liquid token ($450k pool, no creator controls)</span>
           <span className="mono text-[12px] text-green font-semibold">-{deepSlip.toFixed(2)}% slip</span>
         </div>
         <div className="h-3 mt-2 rounded bg-ink/10 overflow-hidden">
@@ -761,123 +794,66 @@ function SwapCompareVisual({
   );
 }
 
-/** Small charts in the style of the benches. They play forward as you scroll down and rewind as you scroll back. */
-function Graphs() {
-  const [ref, p] = useScrub<HTMLDivElement>();
-  const id = useId().replace(/:/g, "");
-  const lpCurve = series(40, (t) => 50 + t * 18 - Math.sin(t * Math.PI) * 6);
-  const holdCurve = series(40, (t) => 50 + t * 5 - Math.sin(t * Math.PI) * 8);
-  const walletSafe = series(40, (t) => 85 - t * 18);
-  const walletMeme = series(40, (t) => 85 - t * 56);
-  const rwaCurve = series(40, (t) => 78 - t * 14);
-  const paySlip = series(40, (t) => 5 + t * t * 65);
-  const tc = seg(p, 0.1, 0.9);
-  const at = (ys: number[]) => ys[Math.min(ys.length - 1, Math.round(tc * (ys.length - 1)))];
-  const bars: [string, number, string][] = [
-    ["$6k pool", 14.3, "var(--red)"],
-    ["$25k pool", 3.8, "var(--amber)"],
-    ["$100k pool", 1.0, "var(--ink-2)"],
-    ["$450k pool", 0.22, "var(--green)"],
-  ];
+/** A small hand-drawn pool tank: the water drops as your trade drains it. */
+function PoolTank({ level, bad }: { level: number; bad?: boolean }) {
+  const y = 4 + 30 * (1 - Math.min(1, Math.max(0, level)));
+  const col = bad ? "var(--red)" : "var(--navy)";
   return (
-    <div ref={ref} className="grid grid-cols-2 gap-3">
-      <figure className="fall sheet ink-box p-3 col-span-2" style={v(0, -3)}>
-        <figcaption className="hand text-[14px] mb-1">Pre-Swap bench: slippage (%) on a $500 Solana buy</figcaption>
-        <svg viewBox="0 0 300 110" className="w-full" aria-hidden>
-          <path d="M30 95 H290" stroke="currentColor" strokeWidth="1.4" />
-          <path d={`M30 ${95 - (5 / 15) * 70} H290`} stroke="var(--red)" strokeDasharray="5 4" strokeWidth="1.2" />
-          <text x="32" y={90 - (5 / 15) * 70} className="mono" fontSize="9" fill="var(--red)">
-            5% danger line
-          </text>
-          {bars.map(([label, slipPct, col], i) => {
-            const f = seg(p, 0.05 + i * 0.1, 0.45 + i * 0.1);
-            const h = Math.max(4, (slipPct / 15) * 70 * f);
-            return (
-              <g key={label}>
-                <rect x={45 + i * 62} y={95 - h} width="34" height={h} fill={col} fillOpacity="0.3" stroke={col} strokeWidth="1.5" />
-                <text x={62 + i * 62} y={91 - h} textAnchor="middle" className="mono" fontSize="10" fill="currentColor">
-                  {(slipPct * f).toFixed(1)}%
-                </text>
-                <text x={62 + i * 62} y="107" textAnchor="middle" fontSize="10" fill="var(--ink-2)" className="hand">
-                  {label}
-                </text>
-              </g>
-            );
-          })}
-        </svg>
-      </figure>
-      <MiniChart id={`${id}lp`} t={tc} title="LP fees vs holding (-35% SOL)" note={`day ${Math.max(1, Math.round(tc * 30))}: LP +$${Math.round((at(lpCurve) - at(holdCurve)) * 8)} vs hold`} d={0}>
-        <path d={toPath(holdCurve, 80)} stroke="var(--ink-2)" strokeDasharray="4 4" strokeWidth="1.8" fill="none" />
-        <path d={toPath(lpCurve, 80)} stroke="var(--green)" strokeWidth="2.2" fill="none" />
-        <Dot ys={lpCurve} max={80} t={tc} col="var(--green)" />
-      </MiniChart>
-      <MiniChart id={`${id}wal`} t={tc} title="Wallet shock: 30% stables vs 80% memes" note={`memes: -$${Math.round((85 - at(walletMeme)) * 25)} | balanced: -$${Math.round((85 - at(walletSafe)) * 25)}`} warn={at(walletMeme) < 55} d={150}>
-        <path d={toPath(walletMeme, 100)} stroke="var(--red)" strokeWidth="2" fill="none" />
-        <path d={toPath(walletSafe, 100)} stroke="var(--green)" strokeWidth="2.2" fill="none" />
-        <Dot ys={walletSafe} max={100} t={tc} col="var(--green)" />
-        <Dot ys={walletMeme} max={100} t={tc} col="var(--red)" />
-      </MiniChart>
-      <MiniChart id={`${id}pay`} t={tc} title="Pay Any Token: checkout slippage" note={`slippage: ${Math.round(at(paySlip) * 0.18)}% vs 1.5% cap`} warn={at(paySlip) > 25} d={0}>
-        <path d="M0 60 H160" stroke="var(--green)" strokeDasharray="4 4" strokeWidth="1" />
-        <path d={toPath(paySlip, 80)} stroke="var(--amber)" strokeWidth="2" fill="none" />
-        <Dot ys={paySlip} max={80} t={tc} col="var(--amber)" />
-      </MiniChart>
-      <MiniChart id={`${id}rwa`} t={tc} title="50% Tokenized Stocks (RWA) hedge" note={`drawdown kept at ${Math.round(85 - at(rwaCurve))}% (under 20%)`} d={150}>
-        <path d="M0 54 H160" stroke="var(--amber)" strokeDasharray="4 4" strokeWidth="1" />
-        <path d={toPath(rwaCurve, 100)} stroke="var(--navy)" strokeWidth="2.2" fill="none" />
-        <Dot ys={rwaCurve} max={100} t={tc} col="var(--navy)" />
-      </MiniChart>
-    </div>
+    <svg width="38" height="40" viewBox="0 0 38 40" className="shrink-0" aria-hidden>
+      <rect x="4" y={y} width="30" height={34 - y} fill={col} fillOpacity="0.28" />
+      <path d={`M4 ${y} q 7.5 -3 15 0 t 15 0`} fill="none" stroke={col} strokeWidth="1.4" />
+      <path d="M4 2 V34 H34 V2" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" filter="url(#pb-wobble)" />
+      <path d="M8 34 V39 M30 34 V39" stroke="currentColor" strokeWidth="1.6" />
+    </svg>
   );
 }
 
-/** A mini chart whose lines are revealed up to t (0..1), with a dashed cursor at the reveal edge. */
-function MiniChart({ id, t, title, note, warn, d, children }: { id: string; t: number; title: string; note: string; warn?: boolean; d: number; children: ReactNode }) {
-  return (
-    <figure className="fall sheet ink-box p-3" style={v(d, d ? 4 : -4)}>
-      <figcaption className="hand text-[13.5px] leading-tight">{title}</figcaption>
-      <svg viewBox="0 0 160 80" className="w-full mt-1 overflow-visible" aria-hidden>
-        <clipPath id={`${id}clip`}>
-          <rect x="-4" y="-10" width={164 * t + 4} height="100" />
-        </clipPath>
-        <path d="M0 78 H160 M0 0 V78" stroke="currentColor" strokeWidth="1.3" />
-        <g clipPath={`url(#${id}clip)`}>{children}</g>
-        {t > 0.01 && t < 0.99 && <path d={`M${160 * t} 0 V78`} stroke="var(--ink-3)" strokeWidth="0.8" strokeDasharray="2 2" />}
-      </svg>
-      <p className={`mono text-[10px] ${warn ? "text-red" : "text-ink-3"}`}>{note}</p>
-    </figure>
-  );
-}
+/** Each check as a tiny picture made of icons: who is involved, what they hold, and what can go wrong. */
+const CHECK_ART: Record<string, { left: UiIconName[]; mid: UiIconName; right: UiIconName[]; tone: string }> = {
+  solana_preswap: { left: ["person-walking", "sack-dollar"], mid: "door-open", right: ["fish", "stamp", "key"], tone: "text-red" },
+  solana_lp: { left: ["user", "coins"], mid: "store", right: ["people-group", "hand-holding-dollar"], tone: "text-green" },
+  solana_wallet: { left: ["wallet"], mid: "cloud-bolt", right: ["umbrella", "coins"], tone: "text-blue" },
+  solana_rwa: { left: ["user", "coins"], mid: "cash-register", right: ["shop", "receipt"], tone: "text-amber" },
+};
 
-function Dot({ ys, max, t, col }: { ys: number[]; max: number; t: number; col: string }) {
-  if (t <= 0.01) return null;
-  const i = Math.min(ys.length - 1, Math.round(t * (ys.length - 1)));
-  return <circle cx={(i / (ys.length - 1)) * 160} cy={78 - (Math.max(0, ys[i]) / max) * 74} r="3" fill={col} stroke="var(--sheet)" strokeWidth="1" />;
-}
-
-/** n points of f(t, noise) for t in 0..1, deterministic noise */
-function series(n: number, f: (t: number, r: number) => number) {
-  let s = 7;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647) - 0.5;
-  return Array.from({ length: n }, (_, i) => f(i / (n - 1), rnd()));
-}
-function toPath(ys: number[], max: number) {
-  return ys.map((y, i) => `${i ? "L" : "M"}${((i / (ys.length - 1)) * 160).toFixed(1)} ${(78 - (Math.max(0, y) / max) * 74).toFixed(1)}`).join(" ");
-}
-
-/** The four Solana checks, each with the plain question it answers. */
 function CheckGrid() {
   return (
     <div className="max-w-6xl mx-auto pl-12 pr-4 sm:pr-6 md:px-6 mt-8 grid sm:grid-cols-2 gap-3" aria-label="The four checks">
-      {SIMS.map((s, i) => (
-        <div key={s.id} className="fall sheet ink-box-soft p-3 flex gap-3 items-start" style={v(i * 80, i % 2 ? 3 : -3)}>
-          <BenchIcon simId={s.id} size={42} className="text-navy shrink-0 wobble" />
-          <div className="min-w-0">
-            <h3 className="hand text-[16px] leading-tight">{s.name.replace(/ Bench$/, "")}</h3>
-            <p className="text-[12.5px] text-ink-2 leading-snug mt-0.5">{QUESTIONS[s.id] ?? s.tagline}</p>
+      {SIMS.map((s, i) => {
+        const art = CHECK_ART[s.id];
+        return (
+          <div key={s.id} className="fall sheet ink-box-soft p-3 flex flex-col gap-2" style={v(i * 80, i % 2 ? 3 : -3)}>
+            {art && (
+              <div className="ink-box-soft bg-sheet-2 px-3 py-2.5 flex items-center justify-between gap-2 text-ink-2" aria-hidden>
+                <span className="flex items-end gap-1.5">
+                  {art.left.map((n, k) => (
+                    <Icon key={n} name={n} size={k ? 20 : 30} className={k ? "text-navy pb-bob" : "text-ink"} />
+                  ))}
+                </span>
+                <span className="flex-1 border-t-2 border-dotted border-ink/30 relative mx-1">
+                  <span className="pb-travel absolute -top-[9px] text-navy">
+                    <Icon name="coins" size={14} />
+                  </span>
+                </span>
+                <Icon name={art.mid} size={34} className={`${art.tone} wobble`} />
+                <span className="flex-1 border-t-2 border-dotted border-ink/30 mx-1" />
+                <span className="flex items-end gap-1.5">
+                  {art.right.map((n, k) => (
+                    <Icon key={n} name={n} size={k ? 18 : 26} className={k ? "text-ink-2" : "text-ink"} />
+                  ))}
+                </span>
+              </div>
+            )}
+            <div className="min-w-0 flex gap-2 items-start">
+              <BenchIcon simId={s.id} size={26} className="text-navy shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <h3 className="hand text-[17px] leading-tight">{s.name.replace(/ Bench$/, "")}</h3>
+                <p className="text-[13px] text-ink-2 leading-snug mt-0.5">{QUESTIONS[s.id] ?? s.tagline}</p>
+              </div>
+            </div>
           </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -916,28 +892,42 @@ function MarginDoodles() {
   );
 }
 
+const WALL: UiIconName[] = [
+  "user", "person-dress", "user-tie", "child", "person-walking", "people-group", "user-secret", "person-running",
+  "coins", "sack-dollar", "wallet", "money-bill-wave", "gem", "piggy-bank", "receipt", "hand-holding-dollar",
+  "shop", "store", "landmark", "building", "house", "cash-register", "fish", "key",
+  "stamp", "hourglass", "umbrella", "cloud-bolt", "cloud-sun", "scale-balanced", "dice", "anchor",
+];
+
 function SpriteBox() {
   return (
     <div className="sheet ink-box p-4">
       <div className="ink-box-soft bg-note/60 px-3 py-2 text-[13.5px] flex items-start gap-2">
         <Icon name="wand-magic-sparkles" className="text-navy mt-1" />
-        <span>&ldquo;Solana staking at 7% APY vs Raydium LP fees during a 35% SOL drop. Which wins?&rdquo;</span>
+        <span>&ldquo;Solana staking at 7% vs pool fees during a 35% SOL drop. Which wins?&rdquo;</span>
+      </div>
+      <div className="grid grid-cols-8 gap-x-2 gap-y-3 mt-4 text-ink-2" aria-hidden>
+        {WALL.map((n, i) => (
+          <span key={n} className="fall flex items-center justify-center" style={v(i * 30, i % 2 ? 8 : -8)}>
+            <Icon name={n} size={22} className={i % 7 === 0 ? "text-navy" : i % 5 === 0 ? "text-green" : ""} />
+          </span>
+        ))}
       </div>
       <div className="grid grid-cols-3 gap-3 mt-4">
-        <div className="fall ink-box-soft bg-paper p-2 flex flex-col items-center gap-1" style={v(80, -3)}>
-          <InkArt name="gecko-guide" label="CoinGecko Guide" className="w-full aspect-square text-navy" />
-          <span className="hand text-[12px] text-ink-2">Market Guide</span>
-        </div>
-        <div className="fall ink-box-soft bg-paper p-2 flex flex-col items-center gap-1" style={v(160, 2)}>
-          <InkArt name="rug-detective" label="Rug Detective" className="w-full aspect-square text-navy" />
-          <span className="hand text-[12px] text-ink-2">Rug Detective</span>
-        </div>
-        <div className="fall ink-box-soft bg-paper p-2 flex flex-col items-center gap-1" style={v(240, -2)}>
-          <InkArt name="whatif-logo" label="WhatIf.sol" className="w-full aspect-square text-navy p-3" />
-          <span className="hand text-[12px] text-ink-2">WhatIf.sol</span>
-        </div>
+        {(
+          [
+            ["gecko-guide", "Market guide"],
+            ["rug-detective", "Rug detective"],
+            ["whatif-logo", "WhatIf.sol"],
+          ] as const
+        ).map(([n, label], i) => (
+          <div key={n} className="fall ink-box-soft bg-paper p-2 flex flex-col items-center gap-1" style={v(300 + i * 80, i % 2 ? 2 : -3)}>
+            <InkArt name={n} label={label} className={`w-full aspect-square text-navy ${n === "whatif-logo" ? "p-3" : ""}`} />
+            <span className="hand text-[12px] text-ink-2">{label}</span>
+          </div>
+        ))}
       </div>
-      <p className="text-[12px] text-ink-3 mt-3">Ink characters paired with deterministic simulations and ~900 sketch sprites.</p>
+      <p className="text-[12px] text-ink-3 mt-3">A few of the sketch icons and ink characters your own checks can use.</p>
     </div>
   );
 }

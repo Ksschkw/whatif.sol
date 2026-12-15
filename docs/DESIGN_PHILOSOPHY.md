@@ -40,4 +40,33 @@ All four Solana benches use `public/sims/solana_kit.js` so they look and behave 
 | `SK.meter(D, x, y, w, v, o)` | A green / amber / red zone meter with a pointer |
 | `SK.plain(D, text, state, stamp)` | The "In plain words" strip and the verdict stamp |
 
+### Scenes: show it happening, not a chart
+
+Each bench acts its check out as a small scene, the way the Playbook benches do: people, coins, tanks and
+weather that move while the test runs, with a short checklist beside them that lights up step by step.
+A newcomer should understand what happened from the picture alone; the numbers are labels on it.
+
+| Piece | What it draws |
+|---|---|
+| `SK.frame(D, top, {panel, rows})` | Splits the page into a scene (left) and a checklist panel (right), or stacks them on narrow screens |
+| `SK.checks(D, list, box, stage)` | The compact checklist; on very short screens it becomes a strip of lights plus the newest answer |
+| `SK.phase(prog, a, b)` | Eased 0..1 progress of one act of the animation |
+| `SK.coin` / `SK.flow` | A sketched coin, and a stream of coins flying along an arc from one thing to another |
+| `SK.gauge` | A half-dial with green / amber / red zones (how far the price moved) |
+| `SK.padlock`, `SK.say`, `SK.rain`, `SK.hint` | A lock that snaps shut, a speech bubble, falling rain, the "press RUN TEST" hint |
+
+The four scenes:
+
+- **Pre-swap:** you trade through a two-tank pool; the creator's coin press and lock key are crossed out or
+  red; big holders swim in the token tank as fish and one jumps out; then you try to sell back.
+- **LP:** a market stall keeps a SOL jar and a dollar jar level in value, shoppers pay fees into a tip jar,
+  and a balance weighs the fees against the price-swing cost. Two coin piles compare pocket and stall.
+- **Wallet:** three jars under a storm (or sun); the dollar coins sit under an umbrella. A tall tank shows
+  the whole wallet against your safety floor.
+- **Pay / hedge:** coins go from you through an exchange booth to a shop that hands you a receipt, or spill
+  when the pool is too thin; the hedge puts a crypto jar in the rain beside a real-world jar under an umbrella.
+
+The home page runs these same benches in place of screenshots (`LiveScene`), so what people see first is
+exactly what the app does.
+
 When adding a bench, start from these pieces and the seven rules above.

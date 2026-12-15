@@ -376,3 +376,48 @@ body {
     transition: none;
   }
 }
+
+/* landing: the wavy line under the headline slides along as you scroll (--sy is the scroll position) */
+.pb-squiggle {
+  transform: translateX(var(--wave, 0%));
+  animation: pb-squiggle-in 0.9s ease-out both;
+}
+@keyframes pb-squiggle-in {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+/* landing: small looping touches on the check cards */
+.pb-bob {
+  animation: pb-bob 2.4s ease-in-out infinite;
+}
+@keyframes pb-bob {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.pb-travel {
+  animation: pb-travel 3s linear infinite;
+}
+@keyframes pb-travel {
+  from {
+    left: 0%;
+  }
+  to {
+    left: calc(100% - 14px);
+  }
+}
+.pb-live-dot {
+  animation: pb-pulse 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pb-bob,
+  .pb-travel,
+  .pb-live-dot,
+  .pb-squiggle {
+    animation: none;
+  }
+}

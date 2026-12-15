@@ -62,3 +62,9 @@ Every feature listed below was added after 1 Dec as a distinct, layered extensio
 - Added a LIVE or SAMPLE badge and a "Data from" strip with CoinGecko attribution under every live lookup (`src/components/SolanaLiveBar.tsx`).
 - 37 tests, architecture check, TypeScript and production build all pass.
 
+### 7. Animated Scenes, a Simpler Home Page and Postgres-Only Storage in Production (15 Dec)
+- Rebuilt the four Solana benches as animated sketch scenes in the Playbook style (people, coins, tanks, weather, a market stall, an exchange booth), each beside a checklist that lights up as the test plays. The math, params and results are unchanged.
+- Added scene pieces to `public/sims/solana_kit.js` (`SK.frame`, `SK.checks`, `SK.flow`, `SK.gauge`, `SK.say` and more) and documented them in `docs/DESIGN_PHILOSOPHY.md`.
+- Home page: a shorter, simpler opening; the real Pre-swap bench plays in the hero; a tabbed "See it happen" section runs all four benches live in place of line charts; icon pictures on the four check cards; a wall of sketch icons; the headline's wavy line slides as you scroll.
+- Storage: with `DATABASE_URL` set on Vercel, a database error no longer falls back to a `/tmp` file that is lost on restart. Blink receipts moved from `/tmp` to a `safety_attestations` Postgres table. Added `/api/health`, which reports where data is saved without exposing secrets.
+

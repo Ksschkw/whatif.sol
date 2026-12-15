@@ -145,6 +145,9 @@ const UI = [
   "warehouse", "glass-water", "fan", "temperature-high", "shower", "percent", "wallet", "bowl-food", "scissors", "shirt", "church",
   "person-cane", "door-open", "magnifying-glass", "battery-half", "people-roof",
   "vial", "eye-dropper", "lemon", "atom", "stopwatch", "temperature-low", "flask-vial", "scale-balanced",
+  // landing page scenes (people and things)
+  "eye", "stamp", "hourglass", "cloud-bolt", "shop", "sack-dollar", "gem", "receipt", "hand-holding-dollar", "user-tie",
+  "person-dress", "money-bill-wave", "cloud-sun", "person-walking-arrow-right", "user-secret", "bell", "dice", "anchor",
 ];
 const brands = (n) => families[n]?.svgs?.classic?.brands;
 const ui = {};

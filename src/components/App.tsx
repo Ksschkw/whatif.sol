@@ -11,6 +11,7 @@ import EmailSignup from "./EmailSignup";
 import Icon from "./Icon";
 import type { UiIconName } from "./ui-icons";
 import { KindChip } from "./MessageParts";
+import DemoDirector from "./DemoDirector";
 import Tour from "./Tour";
 import Workbench from "./Workbench";
 
@@ -158,10 +159,10 @@ const CUSTOM_SUGGESTIONS = [
 ];
 
 const BUILD_EXAMPLES: { icon: UiIconName; text: string }[] = [
-  { icon: "egg", text: "Poultry farm: 500 layers, feed price per bag, egg price per crate. How long until it pays for itself?" },
-  { icon: "fish", text: "Fish pond: number of catfish, feed per day, months to harvest, selling price. Is it profitable?" },
-  { icon: "bread-slice", text: "Baking bread: dough temperature, yeast amount, proving time. Does it rise enough?" },
-  { icon: "elevator", text: "Office lift vs stairs: 6 floors, 120 staff arriving at 9am, one lift. How long is the queue?" },
+  { icon: "coins", text: "Solana staking vs Raydium LP: $2,000 deposit, 7% staking APY vs LP fees and SOL swing. Which wins?" },
+  { icon: "chart-line", text: "Weekly SOL DCA vs lump sum: $100 per week over 26 weeks during a choppy market." },
+  { icon: "wallet", text: "Airdrop tax reserve: $4,000 airdrop value, 25% estimated tax, SOL drop before tax day. How much USDC to set aside?" },
+  { icon: "store", text: "Coffee shop Solana Pay checkout: average EUR 18 ticket, 40 orders a day, fee savings vs card." },
 ];
 
 function readLS(key: string, fallback: string) {
@@ -222,6 +223,7 @@ export default function App() {
   const [codes, setCodes] = useState<Record<string, { code: string; version: number }>>({});
   const [simBusy, setSimBusy] = useState<string | null>(null);
   const [tour, setTour] = useState(false);
+  const [showDemo, setShowDemo] = useState(false);
   const chatApi = useRef<ChatApi | null>(null);
   const pendingTests = useRef<{ text: string; body: ChatBody }[]>([]);
   const booted = useRef(false);
@@ -505,16 +507,25 @@ export default function App() {
         <button data-tour="menu" className="lg:hidden btn-ink w-9 h-8 flex items-center justify-center shrink-0" onClick={() => setDrawer(!drawer)} aria-label="Menu">
           <Icon name="bars" />
         </button>
-        <button onClick={() => setSettings("about")} className="flex items-center gap-1.5 min-w-0 group" title="About Playbook and settings">
-          <Gear size={28} className="text-navy wobble shrink-0 transition-transform duration-500 group-hover:rotate-90" />
-          <span className="hand text-[22px] sm:text-2xl leading-none">Playbook</span>
+        <button onClick={() => setSettings("about")} className="flex items-center gap-2 min-w-0 group" title="About WhatIf.sol and settings">
+          <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-7 h-7 rounded-[4px] border border-ink/30 shrink-0" />
+          <span className="hand text-[22px] sm:text-2xl leading-none">WhatIf.sol</span>
         </button>
         <div className="hidden md:flex items-center gap-2 ml-2 pl-3 border-l border-ink/20 min-w-0">
           <BenchIcon simId={sim.id} size={26} className="text-ink shrink-0" />
           <span className="hand text-[15px] truncate">{sim.name}</span>
         </div>
         <div className="flex-1" />
-        <button onClick={() => setTour(true)} className="w-8 h-8 flex items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-note shrink-0" title="How to use Playbook" aria-label="Show the walkthrough">
+        <button
+          onClick={() => setShowDemo(true)}
+          className="btn-ink px-2.5 py-1 text-[12.5px] bg-note text-navy flex items-center gap-1.5 shrink-0"
+          title="Play interactive 2:45 animated demo"
+        >
+          <Icon name="bolt" className="text-red" />
+          <span className="hidden sm:inline">Watch 2:45 Demo</span>
+          <span className="sm:hidden">Demo</span>
+        </button>
+        <button onClick={() => setTour(true)} className="w-8 h-8 flex items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-note shrink-0" title="How to use WhatIf.sol" aria-label="Show the walkthrough">
           <Icon name="circle-question" size={20} />
         </button>
         <MemorySwitch on={memoryOn} onToggle={toggleMemory} mode={me?.memory.mode} />
@@ -670,6 +681,20 @@ export default function App() {
           onClose={() => {
             writeLS("pb-tour", "done");
             setTour(false);
+          }}
+        />
+      )}
+      {showDemo && (
+        <DemoDirector
+          mode="app"
+          onClose={() => setShowDemo(false)}
+          onSwitchBench={(nextId) => switchBench(nextId)}
+          onApplyDials={(targetSimId, params, runTest) =>
+            applyDials({ simId: targetSimId, params, runTest: Boolean(runTest) })
+          }
+          onToggleMemory={(nextOn) => {
+            setMemoryOn(nextOn);
+            writeLS("pb-memory", nextOn ? "on" : "off");
           }}
         />
       )}
@@ -1004,8 +1029,9 @@ function HowBenchesWork() {
 
 type SettingsTab = "about" | "account" | "look";
 
-const GITHUB_URL = "https://github.com/GunroarCannon/playbook";
-const X_HANDLE = "therealgunroar";
+const GITHUB_URL = "https://github.com/Ksschkw/playbook";
+const AUTHOR_HANDLE = "Ksschkw";
+const ORIGINAL_X_HANDLE = "therealgunroar";
 
 function Settings({
   me,
@@ -1050,7 +1076,7 @@ function Settings({
       <div className="sheet ink-box w-full max-w-md max-h-[90dvh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 pt-4">
           <h2 className="hand text-2xl flex items-center gap-2">
-            <Gear size={26} className="text-navy wobble" /> Playbook
+            <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-7 h-7 rounded-[4px] border border-ink/30" /> WhatIf.sol
           </h2>
           <button onClick={onClose} className="p-1 text-ink-3 hover:text-ink" aria-label="Close">
             <Icon name="xmark" size={18} />
@@ -1068,18 +1094,17 @@ function Settings({
           {tab === "about" && (
             <>
               <p className="text-[14px] text-ink-2">
-                A what-if workbench that remembers you. Talk an idea through, turn the dials, press the big red button, and Playbook keeps your limits,
-                best results and failures in Walrus Memory for next time.
+                A plain-English Solana what-if workbench powered by CoinGecko API and Walrus Memory. Test swaps, LPs, wallets, and RWAs before you spend a cent.
               </p>
-              <a href={`https://x.com/${X_HANDLE}`} target="_blank" rel="noreferrer" className="ink-box-soft bg-note/60 p-3 flex items-center gap-3 hover:bg-note group">
+              <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="ink-box-soft bg-note/60 p-3 flex items-center gap-3 hover:bg-note group">
                 <span className="w-10 h-10 rounded-full bg-ink text-sheet flex items-center justify-center shrink-0">
-                  <Icon name="x-twitter" size={18} />
+                  <Icon name="github" size={18} />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[12px] text-ink-3">Built by</span>
-                  <span className="hand text-[18px] group-hover:underline">@{X_HANDLE}</span>
+                  <span className="block text-[12px] text-ink-3">Built by {AUTHOR_HANDLE} (fork of Playbook by @{ORIGINAL_X_HANDLE})</span>
+                  <span className="hand text-[17px] group-hover:underline">Ksschkw/playbook</span>
                 </span>
-                <span className="ml-auto text-[13px] text-ink-3 hidden min-[380px]:inline">follow along →</span>
+                <span className="ml-auto text-[13px] text-ink-3 hidden min-[380px]:inline">view source →</span>
               </a>
               <section>
                 <h3 className="hand text-lg mb-1">Join the email list</h3>
@@ -1087,7 +1112,7 @@ function Settings({
               </section>
               <div className="flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
                 <a href="/welcome" className="underline decoration-dotted text-navy">
-                  What is Playbook?
+                  What is WhatIf.sol?
                 </a>
                 <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="underline decoration-dotted text-navy inline-flex items-center gap-1">
                   <Icon name="github" /> Source on GitHub

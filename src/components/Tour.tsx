@@ -7,21 +7,22 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 type Step = { target: string; title: string; body: string };
 
 const STEPS: Step[] = [
-  { target: "chat", title: "Say what you're working on", body: "Type your problem in plain words, like “my bridge can only use 40 sticks”. Playbook sets up the test for you." },
+  { target: "chat", title: "Ask in plain English", body: "Type a real question, like \"is JUP safe for a $250 swap?\" or \"what if SOL drops 35%?\". WhatIf.sol sets up the test for you." },
   // phones: the workbench lives behind a tab
-  { target: "bench-tab", title: "Flip to the workbench", body: "Tap here to see your idea drawn out, turn the dials, and press the big red button to test it." },
-  { target: "bench", title: "Watch it on the workbench", body: "Your idea gets drawn here. When you test it, you see it hold, bend, run dry or break." },
-  { target: "controls", title: "Turn the dials", body: "Drag the dials and sliders to change things. Playbook can turn them for you too." },
-  { target: "run", title: "Press the big red button", body: "It runs the test. Pass or fail, Playbook tells you why and what to try next." },
+  { target: "bench-tab", title: "Flip to the workbench", body: "Tap here to load live CoinGecko + Solana data, turn the dials, and press the big red button to test it." },
+  { target: "live-bar", title: "Search any Solana token or connect your wallet", body: "Search by ticker (like bonk or jup), paste a mint address, or connect Phantom/Solflare to pull live liquidity, authorities, and wallet holdings." },
+  { target: "bench", title: "Watch the simulation", body: "Your swap, pool, or wallet is drawn on graph paper. When you test it, you see slippage, fees, impermanent loss, and rug flags clearly." },
+  { target: "controls", title: "Turn the dials", body: "Drag the dials and sliders to test bigger trades, whale concentration, or market drops without risking a cent." },
+  { target: "run", title: "Press the big red button", body: "It runs the deterministic test. Pass or fail, WhatIf.sol tells you why in plain words and what to check next." },
   {
     target: "memory",
     title: "Memory: on or off",
-    body: "With Walrus Memory ON, Playbook remembers your limits, best results and mistakes, even on another phone or laptop. Flip it OFF to see the difference.",
+    body: "With Walrus Memory ON, WhatIf.sol remembers your safety rules (like min liquidity) across sessions and devices. Flip it OFF to compare.",
   },
   // phones: sheets and the memory ledger live in the menu
-  { target: "menu", title: "Your sheets and memories", body: "Open the menu to switch sheets, start a new one, or see everything Playbook remembers about you." },
-  { target: "ledger", title: "What it remembers", body: "Everything Playbook saved about you is listed here. A green dot means it's safely stored on Walrus." },
-  { target: "new-sheet", title: "Start fresh, or invent a bench", body: "Open a new sheet any time. Pick a bench, or describe your own idea and the AI will build a new simulation for it." },
+  { target: "menu", title: "Your sheets and memories", body: "Open the menu to switch sheets, start a new one, or inspect everything WhatIf.sol remembers about you." },
+  { target: "ledger", title: "What it remembers", body: "Every saved rule and test result is listed here. A green dot means it is safely stored on Walrus Memory." },
+  { target: "new-sheet", title: "Pick a bench or invent one", body: "Switch between Pre-Swap Safety Check, LP vs Holding, Wallet Digest, Pay Any Token & RWAs, or invent a new simulation." },
 ];
 
 type Rect = { x: number; y: number; w: number; h: number };
@@ -160,7 +161,7 @@ export default function Tour({ onClose }: { onClose: () => void }) {
   const pad = 8;
 
   return (
-    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="How to use Playbook">
+    <div className="fixed inset-0 z-[70]" role="dialog" aria-modal="true" aria-label="How to use WhatIf.sol">
       {/* click-catcher */}
       <div className="absolute inset-0" onClick={() => (last ? finish() : setI(i + 1))} />
       {/* spotlight: a hole in a sheet of tracing paper */}

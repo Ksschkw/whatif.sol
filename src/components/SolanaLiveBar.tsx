@@ -19,6 +19,17 @@ declare global {
   }
 }
 
+interface SearchHit {
+  tokenAddress: string;
+  poolAddress: string;
+  symbol: string;
+  name: string;
+  pairLabel: string;
+  dexName: string;
+  priceUsd: number;
+  reserveUsd: number;
+}
+
 interface TokenCheckResponse {
   assessment?: {
     address: string;
@@ -82,6 +93,13 @@ interface RwaResponse {
   nextStep?: string;
 }
 
+interface FiatRatesResponse {
+  usdPerFiatUnit?: Record<string, number>;
+  sourceTier?: string;
+  error?: string;
+  nextStep?: string;
+}
+
 const SAMPLE_TOKENS = [
   { label: "SOL", address: "So11111111111111111111111111111111111111112" },
   { label: "JUP", address: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN" },
@@ -90,6 +108,7 @@ const SAMPLE_TOKENS = [
 ];
 
 const SAMPLE_WALLET = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
+const BASE58_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
 type Props = {
   sim: SimDef;
@@ -107,14 +126,16 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
   const [errorNote, setErrorNote] = useState<string | null>(null);
   const [tierLabel, setTierLabel] = useState<string | null>(null);
   const [badges, setBadges] = useState<Array<{ label: string; tone: "green" | "amber" | "red" | "neutral" }>>([]);
+  const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
   const [rwaItems, setRwaItems] = useState<NonNullable<RwaResponse["items"]>>([]);
+  const [fiatRates, setFiatRates] = useState<Record<string, number>>({});
   const [copiedBlink, setCopiedBlink] = useState(false);
 
   const connectWallet = async () => {
     setErrorNote(null);
     const provider = window.solana ?? window.solflare;
     if (!provider) {
-      setErrorNote("No browser Solana wallet extension detected. Paste any Solana address below to inspect it directly.");
+      setErrorNote("No browser Solana wallet extension detected. Paste any Solana address or click Try sample wallet.");
       return;
     }
     try {
@@ -132,42 +153,53 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
     }
   };
 
-  const loadRwaMarkets = useCallback(async () => {
+  const loadRwaAndFx = useCallback(async () => {
     setBusy(true);
     setErrorNote(null);
     try {
-      const resp = (await fetch("/api/solana/rwa-markets").then((res) => res.json())) as RwaResponse;
-      if (resp.error) {
-        setErrorNote(`${resp.error} ${resp.nextStep ?? ""}`.trim());
+      const [rwaResp, fxResp] = await Promise.all([
+        fetch("/api/solana/rwa-markets").then((res) => res.json()) as Promise<RwaResponse>,
+        fetch("/api/solana/fiat-rates").then((res) => res.json()) as Promise<FiatRatesResponse>,
+      ]);
+      if (rwaResp.error) {
+        setErrorNote(`${rwaResp.error} ${rwaResp.nextStep ?? ""}`.trim());
         return;
       }
-      const list = resp.items ?? [];
+      const list = rwaResp.items ?? [];
       setRwaItems(list);
-      setTierLabel(resp.sourceTier ?? null);
-      if (list.length > 0) {
-        setStatusNote(`Loaded ${list.length} live Real World Assets from CoinGecko. Click any ticker to test its move.`);
-      } else {
-        setStatusNote("Live RWA feed returned zero items right now; adjust the RWA sliders directly below.");
+      const rates = fxResp.usdPerFiatUnit ?? {};
+      setFiatRates(rates);
+      setTierLabel(fxResp.sourceTier ?? rwaResp.sourceTier ?? null);
+
+      const selectedCurrency = String(dials.currency ?? "EUR");
+      if (rates[selectedCurrency]) {
+        onApplyLiveParams({ liveFxUsdPerUnit: rates[selectedCurrency] });
       }
+      const fxNote = rates[selectedCurrency]
+        ? `Live CoinGecko FX: 1 ${selectedCurrency} = $${rates[selectedCurrency].toFixed(4)} USDC.`
+        : "";
+      setStatusNote(
+        `${fxNote} Loaded ${list.length} live Real World Assets from CoinGecko.`.trim(),
+      );
     } catch {
-      setErrorNote("Could not reach the RWA comparison service. Check your connection and try again.");
+      setErrorNote("Could not reach the live CoinGecko FX and RWA feed. Check your connection and retry.");
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [dials.currency, onApplyLiveParams]);
 
   const runLookup = useCallback(
     async (overrideAddress?: string) => {
       const target = (overrideAddress ?? addressInput).trim();
       if (sim.id === "solana_rwa") {
-        await loadRwaMarkets();
+        await loadRwaAndFx();
         return;
       }
       if (!target) {
         setErrorNote(
           sim.id === "solana_wallet"
             ? "Connect your Solana wallet or paste a wallet address first."
-            : "Paste a Solana token or pool address first.",
+            : "Type a token name (like jup or bonk) or paste a Solana address first.",
         );
         return;
       }
@@ -175,7 +207,27 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
       setBusy(true);
       setErrorNote(null);
       setBadges([]);
+      setSearchHits([]);
       try {
+        if ((sim.id === "solana_preswap" || sim.id === "solana_lp") && !BASE58_ADDR_RE.test(target)) {
+          const searchResp = (await fetch(
+            `/api/solana/token-search?query=${encodeURIComponent(target)}`,
+          ).then((res) => res.json())) as { hits?: SearchHit[]; sourceTier?: string; error?: string; nextStep?: string };
+          if (searchResp.error) {
+            setErrorNote(`${searchResp.error} ${searchResp.nextStep ?? ""}`.trim());
+            return;
+          }
+          const found = searchResp.hits ?? [];
+          setTierLabel(searchResp.sourceTier ?? null);
+          if (found.length === 0) {
+            setErrorNote(`No Solana pools matched "${target}". Try another ticker or paste the token mint address.`);
+            return;
+          }
+          setSearchHits(found);
+          setStatusNote(`Found ${found.length} Solana token(s) for "${target}". Pick one below to load live numbers.`);
+          return;
+        }
+
         if (sim.id === "solana_preswap") {
           const buyUsd = Number(dials.tradeUsd ?? 250);
           const resp = (await fetch(
@@ -250,11 +302,11 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
         setBusy(false);
       }
     },
-    [addressInput, dials.days, dials.depositUsd, dials.priceMovePct, dials.tradeUsd, loadRwaMarkets, onApplyLiveParams, sim.id],
+    [addressInput, dials.days, dials.depositUsd, dials.priceMovePct, dials.tradeUsd, loadRwaAndFx, onApplyLiveParams, sim.id],
   );
 
   const copyBlinkUrl = async () => {
-    const token = addressInput.trim() || SAMPLE_TOKENS[0].address;
+    const token = BASE58_ADDR_RE.test(addressInput.trim()) ? addressInput.trim() : SAMPLE_TOKENS[0].address;
     const buyUsd = Number(dials.tradeUsd ?? 250);
     const blinkUrl = `${window.location.origin}/api/actions/token-check?token=${encodeURIComponent(token)}&amount=${encodeURIComponent(String(buyUsd))}`;
     try {
@@ -274,16 +326,17 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
   };
 
   return (
-    <div className="mx-2 sm:mx-3 mt-2 sheet ink-box-soft px-3 py-2 flex flex-col gap-1.5 text-[12.5px]">
+    <div data-tour="live-bar" data-demo="live-bar" className="mx-2 sm:mx-3 mt-2 sheet ink-box-soft px-3 py-2 flex flex-col gap-1.5 text-[12.5px]">
       <div className="flex flex-wrap items-center gap-2">
         <span className="hand text-[14px] text-navy flex items-center gap-1.5 shrink-0">
-          <Icon name="wallet" />
+          <Icon name="magnifying-glass" />
           Live Solana &amp; CoinGecko Feed
         </span>
 
         {sim.id !== "solana_rwa" && (
           <div className="flex-1 min-w-[200px] flex items-center gap-1.5">
             <input
+              data-demo="live-input"
               value={addressInput}
               onChange={(event) => setAddressInput(event.target.value)}
               onKeyDown={(event) => {
@@ -292,32 +345,35 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
               placeholder={
                 sim.id === "solana_wallet"
                   ? "Paste Solana wallet address or connect Phantom..."
-                  : "Paste Solana token mint or pool address..."
+                  : "Search token name (bonk, jup) or paste Solana address..."
               }
               className="flex-1 min-w-0 mono text-[12px] bg-paper border border-ink/35 focus:border-ink rounded-[3px] px-2 py-1 outline-none"
-              aria-label="Solana address"
+              aria-label="Solana token or wallet search"
             />
             <button
+              data-demo="live-load-btn"
               onClick={() => void runLookup()}
               disabled={busy}
               className="btn-ink px-2.5 py-1 text-[12.5px] shrink-0 disabled:opacity-50"
             >
-              {busy ? "Loading..." : "Load live"}
+              {busy ? "Loading..." : BASE58_ADDR_RE.test(addressInput.trim()) || sim.id === "solana_wallet" ? "Load live" : "Search"}
             </button>
           </div>
         )}
 
         {sim.id === "solana_rwa" && (
           <button
-            onClick={() => void loadRwaMarkets()}
+            data-demo="live-rwa-btn"
+            onClick={() => void loadRwaAndFx()}
             disabled={busy}
             className="btn-ink px-2.5 py-1 text-[12.5px] shrink-0 disabled:opacity-50"
           >
-            {busy ? "Fetching RWAs..." : "Load CoinGecko RWAs"}
+            {busy ? "Fetching FX & RWAs..." : "Load live FX & CoinGecko RWAs"}
           </button>
         )}
 
         <button
+          data-demo="wallet-connect-btn"
           onClick={() => void connectWallet()}
           className="border border-dashed border-ink/45 hover:border-ink rounded px-2 py-1 text-[12px] flex items-center gap-1.5 shrink-0"
           title="Connect Phantom or Solflare browser wallet"
@@ -328,6 +384,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
 
         {sim.id === "solana_preswap" && (
           <button
+            data-demo="copy-blink-btn"
             onClick={() => void copyBlinkUrl()}
             className="border border-dashed border-navy/50 hover:border-navy rounded px-2 py-1 text-[12px] text-navy shrink-0"
             title="Copy shareable Solana Action Blink URL"
@@ -340,6 +397,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
       <div className="flex flex-wrap items-center gap-1.5">
         {sim.id === "solana_wallet" ? (
           <button
+            data-demo="sample-wallet-btn"
             onClick={() => {
               setAddressInput(SAMPLE_WALLET);
               void runLookup(SAMPLE_WALLET);
@@ -352,6 +410,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
           SAMPLE_TOKENS.map((sample) => (
             <button
               key={sample.address}
+              data-demo={`sample-${sample.label.toLowerCase()}`}
               onClick={() => {
                 setAddressInput(sample.address);
                 void runLookup(sample.address);
@@ -362,21 +421,35 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
             </button>
           ))
         ) : (
-          rwaItems.slice(0, 5).map((rwa) => (
-            <button
-              key={rwa.id}
-              onClick={() => {
-                onApplyLiveParams({
-                  mode: "rwa",
-                  rwaMovePct: Math.max(-30, Math.min(50, Math.round(rwa.priceChange24hPct))),
-                });
-                setStatusNote(`${rwa.name} (${rwa.symbol}): $${rwa.priceUsd.toLocaleString()} (${rwa.priceChange24hPct >= 0 ? "+" : ""}${rwa.priceChange24hPct.toFixed(2)}% 24h).`);
-              }}
-              className="text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2 mono"
-            >
-              {rwa.symbol} ${rwa.priceUsd.toFixed(2)}
-            </button>
-          ))
+          <>
+            {Object.entries(fiatRates).map(([code, usdVal]) => (
+              <button
+                key={code}
+                onClick={() => {
+                  onApplyLiveParams({ mode: "pay", currency: code, liveFxUsdPerUnit: usdVal });
+                  setStatusNote(`Live CoinGecko rate applied: 1 ${code} = $${usdVal.toFixed(4)} USDC.`);
+                }}
+                className="text-[11.5px] px-2 py-0.5 border border-dashed border-navy/40 rounded hover:border-navy text-navy mono"
+              >
+                {code} ${usdVal < 0.01 ? usdVal.toFixed(5) : usdVal.toFixed(3)}
+              </button>
+            ))}
+            {rwaItems.slice(0, 4).map((rwa) => (
+              <button
+                key={rwa.id}
+                onClick={() => {
+                  onApplyLiveParams({
+                    mode: "rwa",
+                    rwaMovePct: Math.max(-30, Math.min(50, Math.round(rwa.priceChange24hPct))),
+                  });
+                  setStatusNote(`${rwa.name} (${rwa.symbol}): $${rwa.priceUsd.toLocaleString()} (${rwa.priceChange24hPct >= 0 ? "+" : ""}${rwa.priceChange24hPct.toFixed(2)}% 24h).`);
+                }}
+                className="text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2 mono"
+              >
+                {rwa.symbol} ${rwa.priceUsd.toFixed(2)}
+              </button>
+            ))}
+          </>
         )}
 
         <div className="flex-1" />
@@ -391,8 +464,30 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
         </a>
       </div>
 
+      {searchHits.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          {searchHits.map((hit) => {
+            const targetAddr = sim.id === "solana_lp" && hit.poolAddress ? hit.poolAddress : hit.tokenAddress;
+            return (
+              <button
+                key={`${hit.tokenAddress}:${hit.poolAddress}`}
+                onClick={() => {
+                  setAddressInput(targetAddr);
+                  void runLookup(targetAddr);
+                }}
+                className="text-[11.5px] px-2 py-1 border border-navy/40 bg-note/70 hover:bg-note rounded flex items-center gap-1.5 mono"
+              >
+                <span className="font-semibold text-navy">{hit.symbol}</span>
+                <span className="text-ink-2">${hit.priceUsd < 0.01 ? hit.priceUsd.toFixed(5) : hit.priceUsd.toFixed(3)}</span>
+                <span className="text-ink-3">(${Math.round(hit.reserveUsd / 1000)}k liq)</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {badges.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div data-demo="live-badges" className="flex flex-wrap gap-1.5">
           {badges.map((badge) => (
             <span key={badge.label} className={`mono text-[11px] px-1.5 py-0.5 rounded border ${toneStyle(badge.tone)}`}>
               {badge.label}

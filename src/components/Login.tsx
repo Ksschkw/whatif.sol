@@ -72,7 +72,7 @@ export function LoginCard() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="for Playbook updates, never needed to sign in"
+          placeholder="for WhatIf.sol updates, never needed to sign in"
           autoComplete="email"
           className="mono bg-transparent border-b-[1.5px] border-ink/60 focus:border-blue outline-none py-1.5 text-[15px] placeholder:text-[13px]"
         />
@@ -83,7 +83,7 @@ export function LoginCard() {
         <summary className="hand cursor-pointer text-navy">Use my own Walrus Memory account (optional)</summary>
         <div className="flex flex-col gap-3 mt-3 pl-3 border-l-2 border-dashed border-ink/30">
           <p className="text-[13px] text-ink-2">
-            Memories go to <em>your</em> account instead of the shared Playbook one. Get an account ID and delegate key at{" "}
+            Memories go to <em>your</em> account instead of the shared WhatIf.sol one. Get an account ID and delegate key at{" "}
             <a className="underline text-blue" href="https://memory.walrus.xyz" target="_blank" rel="noreferrer">
               memory.walrus.xyz
             </a>

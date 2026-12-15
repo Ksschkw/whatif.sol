@@ -7,9 +7,12 @@ const sans = IBM_Plex_Sans({ variable: "--font-plex", weight: ["400", "500", "60
 const mono = JetBrains_Mono({ variable: "--font-jb", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Playbook: a what-if workbench that remembers",
+  title: "WhatIf.sol: plain-English Solana workbench powered by CoinGecko API",
   description:
-    "A chatbot workbench that runs simulations with you and remembers your constraints, best results and failures across sessions with Walrus Memory.",
+    "Check Solana swaps for rug risk and slippage, test DEX liquidity pools, stress-test your wallet, and simulate RWAs in plain English with CoinGecko data and Walrus Memory.",
+  icons: {
+    icon: "/brand/whatif-logo.jpg",
+  },
 };
 
 export const viewport: Viewport = {

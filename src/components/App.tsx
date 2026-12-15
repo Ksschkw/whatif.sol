@@ -539,15 +539,15 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
           <span className="hand text-[15px] truncate">{sim.name}</span>
         </div>
         <div className="flex-1 min-w-0" />
-        <button
-          onClick={() => setShowDemo(true)}
+        <a
+          href="/video"
           className="btn-ink px-2 sm:px-2.5 py-1 text-[12px] sm:text-[12.5px] bg-note text-navy flex items-center gap-1 shrink-0"
-          title="Play zero-click animated demo"
+          title="Watch the demo video"
         >
           <Icon name="bolt" className="text-red" />
-          <span className="hidden sm:inline">Watch 2:30 Demo</span>
-          <span className="sm:hidden">Demo</span>
-        </button>
+          <span className="hidden sm:inline">Watch demo video</span>
+          <span className="sm:hidden">Video</span>
+        </a>
         <button onClick={() => setTour(true)} className="hidden min-[420px]:flex w-8 h-8 items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-note shrink-0" title="How to use WhatIf.sol" aria-label="Show the walkthrough">
           <Icon name="circle-question" size={18} />
         </button>

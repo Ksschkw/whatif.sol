@@ -88,12 +88,12 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
         </nav>
         <div className="flex-1 min-w-0" />
         <Link
-          href="/?demo=1"
+          href="/video"
           className="btn-ink px-2.5 sm:px-3 py-1 text-[13px] sm:text-[14px] bg-note text-navy flex items-center gap-1 whitespace-nowrap shrink-0"
         >
           <Icon name="bolt" className="text-red" />
-          <span className="sm:hidden">Demo</span>
-          <span className="hidden sm:inline">Watch 2:30 Demo</span>
+          <span className="sm:hidden">Video</span>
+          <span className="hidden sm:inline">Watch demo video</span>
         </Link>
         <Link href={cta.href} className="btn-ink px-2.5 sm:px-3 py-1 text-[13px] sm:text-[15px] whitespace-nowrap shrink-0">
           <span className="sm:hidden">{cta.label} →</span>
@@ -122,10 +122,10 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               {cta.fullLabel} →
             </Link>
             <Link
-              href="/?demo=1"
+              href="/video"
               className="btn-ink px-4 py-2 text-[16px] sm:text-[17px] flex items-center gap-2"
             >
-              <Icon name="bolt" className="text-red" /> Watch 2:30 Demo
+              <Icon name="bolt" className="text-red" /> Watch demo video
             </Link>
             <a href="#start" className="hand text-[16px] sm:text-[17px] px-2 py-2 underline decoration-dotted underline-offset-4 flex items-center gap-1.5">
               Sign in to save your checks <Icon name="arrow-down" />

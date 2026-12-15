@@ -1,5 +1,6 @@
 /* Line-art doodles in the style of an inventor's notebook. Pure SVG, ink = currentColor. */
 import type { SVGProps } from "react";
+import { INK_DATA, type InkName } from "./ink-data";
 
 type P = SVGProps<SVGSVGElement> & { size?: number };
 
@@ -499,8 +500,8 @@ export function BenchIcon({ simId, size = 28, ...props }: P & { simId: string })
  * A hand-drawn picture from public/ink, drawn in the current text colour like every other doodle.
  * The PNG is only a mask (ink lines on transparent), so it follows light and dark themes.
  */
-export function InkArt({ name, label, className = "" }: { name: "rug-detective" | "gecko-guide" | "whatif-logo"; label: string; className?: string }) {
-  const url = `url(/ink/${name}.png)`;
+export function InkArt({ name, label, className = "" }: { name: InkName; label: string; className?: string }) {
+  const url = `url("${INK_DATA[name]}")`;
   return (
     <span
       role="img"

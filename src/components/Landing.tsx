@@ -500,33 +500,48 @@ function Squiggle({ children }: { children: ReactNode }) {
 }
 
 /**
- * The hero picture: deliberately simple. Your coin walks to the magnifier, gets looked over, and the light
- * goes red, amber, green. No dials and no numbers here; the full checks play further down the page.
+ * The hero picture: simple, but a whole little story. Your coin walks to the magnifier, three plain questions
+ * get ticked one by one, and the light goes from amber (checking) to green. The full checks play further down.
  */
+const HERO_CHECKS: { icon: UiIconName; text: string }[] = [
+  { icon: "door-open", text: "You can sell it back" },
+  { icon: "stamp", text: "Nobody can print more" },
+  { icon: "chart-line", text: "Price isn't crashing" },
+];
+
 function HeroMock() {
   return (
-    <div className="relative" aria-label="A coin is checked under a magnifying glass, then the light turns green" role="img">
-      <div className="fall sheet ink-box px-5 sm:px-8 py-8 sm:py-10 rotate-[0.6deg] aspect-[4/3] sm:aspect-[16/11] flex flex-col justify-center gap-8 sm:gap-10" style={v(150, 6)}>
-        <div className="flex items-end justify-between gap-3">
-          <div className="flex flex-col items-center gap-1 text-ink">
-            <Icon name="person-walking" size={64} className="pb-bob" />
-            <span className="hand text-[14px] text-ink-3">you</span>
+    <div className="relative" aria-label="Your coin goes to the check, three questions get ticked, then the light turns green" role="img">
+      <div className="fall sheet ink-box px-4 sm:px-7 py-5 sm:py-7 rotate-[0.6deg] flex flex-col gap-4 sm:gap-5" style={v(150, 6)}>
+        <div className="flex items-end justify-between gap-2 sm:gap-3">
+          <div className="flex flex-col items-center gap-1 text-ink shrink-0">
+            <Icon name="person-walking" size={48} className="pb-bob" />
+            <span className="hand text-[13px] sm:text-[14px] text-ink-3">you</span>
           </div>
-          <div className="relative flex-1 h-10 mb-8 border-b-2 border-dashed border-ink/30">
-            <span className="pb-travel absolute bottom-1 text-amber" style={{ width: 28 }}>
-              <Icon name="coins" size={26} />
+          <div className="relative flex-1 min-w-0 h-8 mb-7 border-b-2 border-dashed border-ink/30">
+            <span className="pb-travel absolute bottom-1 text-amber" style={{ width: 24 }}>
+              <Icon name="coins" size={22} />
             </span>
           </div>
-          <div className="flex flex-col items-center gap-1 text-navy">
-            <Icon name="magnifying-glass" size={72} className="hero-scan" />
-            <span className="hand text-[14px] text-ink-3">the check</span>
+          <div className="flex flex-col items-center gap-1 text-navy shrink-0 px-1">
+            <Icon name="magnifying-glass" size={52} className="hero-scan" />
+            <span className="hand text-[13px] sm:text-[14px] text-ink-3">the check</span>
           </div>
         </div>
-        <div className="flex items-center justify-center gap-4 sm:gap-5">
-          <span className="hero-lamp hero-lamp-r w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-ink bg-red" />
-          <span className="hero-lamp hero-lamp-a w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-ink bg-amber" />
-          <span className="hero-lamp hero-lamp-g w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-ink bg-green" />
-          <Icon name="circle-check" size={38} className="hero-ok text-green ml-1" />
+        <ul className="flex flex-col gap-1.5 sm:gap-2">
+          {HERO_CHECKS.map((c, k) => (
+            <li key={c.text} className="flex items-center gap-2.5 sm:gap-3 border border-ink/20 rounded-[3px] px-2.5 sm:px-3 py-1.5 bg-sheet">
+              <Icon name={c.icon} size={18} className="text-ink-2 shrink-0" />
+              <span className="hand text-[15px] sm:text-[16px] text-ink flex-1 min-w-0">{c.text}</span>
+              <Icon name="circle-check" size={20} className={`hero-tick hero-tick-${k + 1} text-green shrink-0`} />
+            </li>
+          ))}
+        </ul>
+        <div className="flex items-center justify-center gap-3 sm:gap-4">
+          <span className="w-7 h-7 sm:w-9 sm:h-9 rounded-full border-2 border-ink bg-red opacity-[0.18]" />
+          <span className="hero-lamp hero-lamp-a w-7 h-7 sm:w-9 sm:h-9 rounded-full border-2 border-ink bg-amber" />
+          <span className="hero-lamp hero-lamp-g w-7 h-7 sm:w-9 sm:h-9 rounded-full border-2 border-ink bg-green" />
+          <span className="hero-ok hand text-[17px] sm:text-[19px] text-green ml-1 whitespace-nowrap">OK to swap</span>
         </div>
       </div>
       <p className="hand text-[15px] text-ink-3 mt-3 text-center">Look first. Then swap.</p>

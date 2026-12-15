@@ -58,7 +58,7 @@ function Gauge({ label, value, max, plus, minus }: { label: string; value: numbe
   const width = Math.abs(share) * half;
   return (
     <div className="flex items-center gap-2 text-[12px]">
-      <span className="hand text-[14px] w-[92px] shrink-0">{label}</span>
+      <span className="hand text-[14px] w-[78px] sm:w-[92px] shrink-0">{label}</span>
       <span className="mono text-[10px] text-ink-3 w-[46px] text-right shrink-0">{minus}</span>
       <div className="relative h-3 flex-1 border border-ink/40 rounded-[3px] bg-sheet overflow-hidden">
         <div className="absolute top-0 bottom-0 border-l border-dashed border-ink/50" style={{ left: "50%" }} />
@@ -159,13 +159,13 @@ export function PriceMotionFormulas() {
   return (
     <div className="fall mt-5 flex flex-col gap-2.5" style={{ ["--d" as string]: "180ms", ["--tilt" as string]: "0deg" }}>
       <div className="ink-box-soft bg-note/50 px-3 py-2">
-        <p className="mono text-[12.5px] text-ink">
+        <p className="mono text-[12px] sm:text-[12.5px] text-ink break-words">
           speed&nbsp;&nbsp;v = dP/dt &asymp; (P<sub>t</sub> &minus; P<sub>t&minus;1</sub>) / &Delta;t
         </p>
         <p className="text-[13.5px] text-ink-2 mt-0.5">How fast the price is moving right now, and which way.</p>
       </div>
       <div className="ink-box-soft bg-note/50 px-3 py-2">
-        <p className="mono text-[12.5px] text-ink">
+        <p className="mono text-[12px] sm:text-[12.5px] text-ink break-words">
           acceleration&nbsp;&nbsp;a = d&sup2;P/dt&sup2; &asymp; (P<sub>t</sub> &minus; 2P<sub>t&minus;1</sub> + P<sub>t&minus;2</sub>) / &Delta;t&sup2;
         </p>
         <p className="text-[13.5px] text-ink-2 mt-0.5">Whether that move is speeding up or running out of steam.</p>

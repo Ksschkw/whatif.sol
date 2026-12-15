@@ -131,7 +131,7 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
         <SolanaLiveBar key={sim.id} sim={sim} dials={dials} onApplyLiveParams={onApplyLiveParams} />
       )}
       {/* drawing sheet */}
-      <div data-tour="bench" className="group relative flex-1 min-h-[210px] sm:min-h-[240px] mx-2 my-1.5 sm:m-3 sm:mb-2 ink-box overflow-hidden bg-sheet">
+      <div data-tour="bench" className="group relative flex-1 min-h-[300px] sm:min-h-[360px] mx-2 my-1.5 sm:m-3 sm:mb-2 ink-box overflow-hidden bg-sheet">
         <iframe
           ref={frame}
           key={sim.id + (srcDoc ? ":custom" : "")}

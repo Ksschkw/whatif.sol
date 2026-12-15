@@ -146,7 +146,8 @@ Bench.init({
     // ---------- the scene: you, the pool (two tanks), the creator's desk ----------
     const gy = S.b - 16;
     D.ground(S.x, S.r, gy);
-    const tw = D.clamp(S.w * 0.15, 46, 92), th = D.clamp(S.h * 0.5, 60, 150);
+    // keep the tanks and their two labels inside the scene, however short the window is
+    const tw = D.clamp(S.w * 0.15, 46, 92), th = Math.max(26, Math.min(D.clamp(S.h * 0.5, 60, 150), gy - 18 - S.y - 36));
     const poolX = S.x + S.w * 0.36, tY = gy - th - 18;
     const lx = poolX, rx = poolX + tw + 30;
     const base = D.clamp(Math.log10(R.liquidityUsd) / Math.log10(3e6), 0.12, 0.9);
@@ -231,7 +232,7 @@ Bench.init({
       D.rect(mx, gy0 - 4, mw, 9, { color: C.ink3, width: 1, seed: 66 });
       D.text("buys", mx, gy0 + 17, { size: 10, color: C.green }); D.text("sells", mx + mw, gy0 + 17, { size: 10, color: C.red, align: "right" });
     }
-    if (!anim) SK.hint(D, S.cx, S.b - 2 > gy + 30 ? gy + 28 : S.y + 10, "press RUN TEST to watch the trade play out");
+    if (!anim && S.b - 2 > gy + 30) SK.hint(D, S.cx, gy + 28, "press RUN TEST to watch the trade play out");
 
     const bad = rows.filter((r) => r.state === "bad").map((r) => ["can't sell easily", "creator can print coins", "creator can lock you", "whales own it", "too new / people leaving"][rows.indexOf(r)]);
     const done = !anim || anim.done;

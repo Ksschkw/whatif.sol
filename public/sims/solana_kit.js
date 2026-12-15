@@ -77,7 +77,7 @@
     plain(D, text, state, stampText, hint) {
       const { C, W, H, ctx } = D;
       const col = STATE_COL(C)[state] || C.ink2;
-      const h = H < 400 ? 46 : 54, y = H - h - 8, x = 14, w = W - 28;
+      const h = H < 300 ? 46 : 54, y = H - h - 8, x = 14, w = W - 28;
       D.rect(x, y, w, h, { seed: 77, color: col, fill: col, fillAlpha: 0.1 });
       D.text("IN PLAIN WORDS", x + 10, y + 15, { size: 9.5, mono: true, color: col });
       let tw = w - 20;
@@ -134,7 +134,7 @@
      */
     frame(D, top, o = {}) {
       const { W, H } = D;
-      const plainH = H < 400 ? 46 : 54, bottom = H - plainH - 8 - 10;
+      const plainH = H < 300 ? 46 : 54, bottom = H - plainH - 8 - 10;
       const share = o.panel ?? 0.36, gap = 14, x0 = 14, x1 = W - 14;
       const R = (x, y, w, h) => ({ x, y, w, h, cx: x + w / 2, cy: y + h / 2, r: x + w, b: y + h });
       const bh = Math.max(60, bottom - top);

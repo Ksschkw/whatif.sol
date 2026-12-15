@@ -11,7 +11,7 @@ import type { ParamValue, SimDef } from "./sims";
  *
  * Every memory is ONE short tagged sentence, optionally followed by a compact JSON payload:
  *
- *   [WIN · truss] Pratt truss, 40cm span held 6.2kg using 44 sticks. score=6.2 params={"design":"pratt",...}
+ *   [WIN · solana_preswap] JUP $250 swap: 0.4% price impact, no freeze authority. score=6.2 params={"design":"pratt",...}
  *
  * - The tag lets the model (and us) tell constraints from results from failures.
  * - The sentence is what gets embedded, so it is written to be found by natural questions.

@@ -16,7 +16,7 @@ export async function POST(req: Request) {
   try {
     const user = await requireUser();
     const { simId, memoryOn } = (await req.json().catch(() => ({}))) as { simId?: string; memoryOn?: boolean };
-    const sim = (await resolveSim(user, simId)) ?? (await resolveSim(user, "truss"))!;
+    const sim = (await resolveSim(user, simId)) ?? (await resolveSim(user, "solana_preswap"))!;
     const thread = await db.createThread({
       id: nanoid(12),
       user_id: user.id,

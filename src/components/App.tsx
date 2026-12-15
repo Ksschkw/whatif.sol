@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEMO_MEMORIES, DEMO_MESSAGES_BY_THREAD, DEMO_THREADS } from "@/lib/demo-workspace";
 import type { SimResult } from "@/lib/protocol";
 import { buildSimDoc } from "@/lib/sim-doc";
-import { CATEGORIES, SIMS, defaultParams, getSim, registerCustomSims, sanitizeParams, type ParamValue, type SimCategory, type SimDef, type SimPreset } from "@/lib/sims";
+import { CATEGORIES, SIMS, defaultParams, getSim, registerCustomSims, sanitizeParams, type ParamValue, type SimDef, type SimPreset } from "@/lib/sims";
 import ChatPanel, { type ChatApi, type ChatBody } from "./ChatPanel";
 import { Atom, BenchIcon, Compass, Flask, Gear, MagicFlask, SetSquare, SketchDefs, Walrus } from "./Doodles";
 import EmailSignup from "./EmailSignup";
@@ -40,116 +40,6 @@ const SUGGESTIONS: Record<string, string[]> = {
     "A merchant bills EUR 120 and my customer wants to pay with a small token ($120k pool). Does it settle cleanly in USDC?",
     "How much tokenized stock / RWA exposure keeps a $5,000 portfolio under 20% drawdown if crypto drops 40%?",
     "Can a $5k liquidity pool handle an NGN 150,000 merchant checkout without big slippage?",
-  ],
-  truss: [
-    "I'm building a popsicle-stick bridge for a school contest: max 50 sticks, wood glue only, it must span 40 cm.",
-    "Which truss holds the most weight for the fewest sticks?",
-    "Why would a flat beam bridge snap so early?",
-  ],
-  queue: [
-    "I run a small supermarket. Lunch rush is about 45 customers an hour, and I can pay at most 3 cashiers at ₦1,200/hr.",
-    "Is an express lane worth it for my shop?",
-    "How many cashiers do I need so nobody waits more than 3 minutes?",
-  ],
-  solar: [
-    "I have a 24V 200Ah LiFePO4 bank and 1.2 kW of panels. My inverter keeps cutting out before morning.",
-    "What happens to my setup on a cloudy rainy-season day?",
-    "Should I load-shed at night to keep the fridge running?",
-  ],
-  projectile: [
-    "What launch angle hits a target 40 m away with the slowest throw?",
-    "Build me a pendulum that ticks every 2 seconds, then try it on Mars.",
-    "How much does air drag change a 0.2 kg ball's range?",
-  ],
-  outbreak: [
-    "A flu with R0 of 3 hits a town of 50,000 with 2 beds per 1000 people. Do the hospitals cope?",
-    "How many people need to be vaccinated so the hospitals never overflow?",
-    "Is it better to start distancing on day 10 or day 30?",
-  ],
-  braking: [
-    "I drive at 80 km/h on wet roads. Could I stop if a child ran out 40 m ahead?",
-    "How much longer does it take to stop if I'm on my phone?",
-    "What speed is safe on a gravel road with worn tyres?",
-  ],
-  savings: [
-    "I can save ₦60,000 a month and need ₦2.5 million for school fees in 3 years. Will I make it?",
-    "Inflation is 25% and my savings account pays 12%. Should I even bother?",
-    "What if I raise my savings by 10% every year?",
-  ],
-  rocket: [
-    "Science fair: our 2 L bottle rocket must reach 40 m. The pump only does 70 psi.",
-    "How much water should I put in for the highest flight?",
-    "Do fins really matter?",
-  ],
-  shelf: [
-    "I want a 1 m pine shelf for about 40 kg of books. How thick should the plank be?",
-    "Will an 18 mm MDF shelf sag over time?",
-    "How far can a floating shelf stick out and still hold a microwave?",
-  ],
-  pulley: [
-    "I need to lift a 120 kg engine and can pull about 30 kg. How many ropes do I need?",
-    "How long should a wheelchair ramp be for a 50 cm step?",
-    "Where should I put the pivot to lever up a 200 kg stone?",
-  ],
-  eggdrop: [
-    "Egg drop contest from the 3rd floor (about 10 m). We can use straws, tape and a plastic bag.",
-    "Is a parachute or padding more important?",
-    "How big a parachute stops the egg cracking on concrete?",
-  ],
-  roadtrip: [
-    "I'm driving Lagos to Abuja in a Corolla with a 50 L tank. How many fuel stops will I need?",
-    "How much fuel do I save going 100 instead of 130 km/h?",
-    "There's no fuel for 300 km on part of my route. Will I make it?",
-  ],
-  rainwater: [
-    "My roof is about 100 m² in Abuja and we are 6 people. How big a tank so we never run dry?",
-    "Is rainwater enough for drinking and cooking all year?",
-    "Does a tile roof collect much less than a metal one?",
-  ],
-  generator: [
-    "I have a 2.5 kVA petrol gen and NEPA is off 10 hours a night. What will fuel cost me each week?",
-    "Can my 3.5 kVA run a 1.5 HP AC and the fridge?",
-    "Is diesel cheaper to run than petrol for my shop?",
-  ],
-  cooling: [
-    "My bedroom is 4 x 4 m with a zinc roof and gets very hot. Is a 1 HP AC enough?",
-    "Would a ceiling board help more than a bigger AC?",
-    "What size AC do I need for a 30 m² living room?",
-  ],
-  powerbill: [
-    "I'm on Band A at ₦209/kWh and my bill is ₦70,000 a month. What's eating my units?",
-    "How much does running the AC all night really cost?",
-    "Is the water heater worth it?",
-  ],
-  loan: [
-    "A microfinance bank offers me ₦500,000 at 5% flat a month for 6 months. Is that a good deal?",
-    "I earn ₦250,000 a month. How big a car loan can I afford?",
-    "What's the real difference between flat and reducing-balance interest?",
-  ],
-  business: [
-    "I want to open a small food stall. Rent is ₦20,000 a month and I can sell 60 plates a day at ₦1,500.",
-    "How many sales a day do I need just to cover my costs?",
-    "Should I raise my price or try to sell more?",
-  ],
-  titration: [
-    "I want to check my vinegar is really 5% acid. I have 0.5 mol/L NaOH and a 50 mL burette.",
-    "Why does methyl orange give the wrong answer with vinegar?",
-    "Which indicator should I use for hydrochloric acid?",
-  ],
-  reaction: [
-    "Science fair: which catalyst breaks down hydrogen peroxide fastest, yeast or manganese dioxide?",
-    "How much faster is the reaction at 40 °C than at room temperature?",
-    "Why does boiling the yeast stop it working?",
-  ],
-  fizz: [
-    "How much baking soda do I need for 200 mL of vinegar so nothing is wasted?",
-    "Will 20 g of baking soda pop my balloon?",
-    "Which runs out first, the chalk or the acid?",
-  ],
-  evacuation: [
-    "Our church hall holds 500 people and has two doors. Can everyone get out in 2.5 minutes?",
-    "How much does one blocked exit slow things down?",
-    "How wide should the doors be for a school assembly of 1,000 children?",
   ],
 };
 
@@ -977,7 +867,6 @@ function BenchPicker({
   }
 
   const [query, setQuery] = useState("");
-  const [cat, setCat] = useState<SimCategory | "all">("all");
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   const matches = (s: SimDef) => {
     if (!words.length) return true;
@@ -985,9 +874,8 @@ function BenchPicker({
     return words.every((w) => hay.includes(w));
   };
   const found = SIMS.filter(matches);
-  const builtIn = found.filter((s) => cat === "all" || s.category === cat);
+  const builtIn = found;
   const mine = custom.filter(matches);
-  const tabs = [{ id: "all" as const, label: "All", icon: "list-check" as const }, ...CATEGORIES];
   const shelves = CATEGORIES.map((c) => ({ ...c, sims: builtIn.filter((s) => s.category === c.id) })).filter((c) => c.sims.length);
 
   const card = (s: SimDef) => (
@@ -1063,7 +951,7 @@ function BenchPicker({
                     if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) build();
                   }}
                   rows={2}
-                  placeholder="e.g. A poultry farm: number of birds, feed price, egg price. When does it pay for itself?"
+                  placeholder="e.g. Staking SOL vs lending USDC: $1,000 for 90 days. Which earns more if SOL drops 20%?"
                   className="mt-2 w-full resize-none bg-sheet border-[1.5px] border-ink/40 focus:border-ink rounded-[3px] outline-none text-[14.5px] px-2 py-1.5 placeholder:text-ink-3"
                 />
                 <div className="flex flex-wrap gap-1.5 mt-1.5 items-center">
@@ -1090,7 +978,7 @@ function BenchPicker({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={`Search ${SIMS.length} ready-made benches: water, loan, bridge, AC…`}
+                placeholder={`Search ${SIMS.length} ready-made checks: swap, pool, wallet, payment...`}
                 className="flex-1 bg-transparent outline-none text-[14.5px] py-1.5 placeholder:text-ink-3 min-w-0"
                 aria-label="Search benches"
               />
@@ -1099,27 +987,6 @@ function BenchPicker({
                   <Icon name="xmark" />
                 </button>
               )}
-            </div>
-            <div className="flex gap-1.5 overflow-x-auto -mx-1 px-1 pb-1" role="tablist" aria-label="Bench shelves">
-              {tabs.map((c) => {
-                const n = c.id === "all" ? found.length : found.filter((s) => s.category === c.id).length;
-                const on = cat === c.id;
-                return (
-                  <button
-                    key={c.id}
-                    role="tab"
-                    aria-selected={on}
-                    onClick={() => setCat(c.id)}
-                    className={`shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[13px] whitespace-nowrap ${
-                      on ? "bg-ink text-sheet border border-ink" : "border border-ink/30 text-ink-2 hover:border-ink hover:text-ink"
-                    } ${n === 0 && !on ? "opacity-40" : ""}`}
-                  >
-                    <Icon name={c.icon} />
-                    {c.label}
-                    <span className={`mono text-[10.5px] ${on ? "opacity-70" : "text-ink-3"}`}>{n}</span>
-                  </button>
-                );
-              })}
             </div>
           </section>
 
@@ -1144,7 +1011,7 @@ function BenchPicker({
           {builtIn.length === 0 && mine.length === 0 && (
             <div className="ink-box-soft border-dashed p-4 text-center flex flex-col items-center gap-2">
               <p className="text-[14px] text-ink-2">
-                No ready-made bench for &ldquo;{query}&rdquo;{cat !== "all" ? " on this shelf" : ""}. The AI can build one for you.
+                No ready-made bench for &ldquo;{query}&rdquo;. The AI can build one for you.
               </p>
               <button
                 onClick={() => {
@@ -1179,7 +1046,7 @@ function HowBenchesWork() {
           numbers to the chat. With memory on, wins and failures are saved so next time starts from what you learned.
         </p>
         <p>
-          <b>Ready-made benches</b> are hand-built and checked. Each one uses real formulas and data (truss forces, compound interest, pH curves…),
+          <b>Ready-made benches</b> are hand-built and checked. Each one uses real formulas and data (pool depth and price impact, impermanent loss, stablecoin cushions...),
           and the chat can tell you exactly which.
         </p>
         <p>

@@ -20,7 +20,7 @@ export type SimMetrics = {
 
 export type SimResult = {
   passed: boolean;
-  /** One plain sentence, e.g. "Pratt truss, 40cm span, held 6.2kg using 44 sticks." */
+  /** One plain sentence, e.g. "JUP $250 swap: 0.4% price impact, no freeze authority." */
   summary: string;
   failureReason?: string;
   /** Headline number for "best" comparisons, e.g. kg held, profit, hours of autonomy. */

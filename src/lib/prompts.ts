@@ -26,13 +26,13 @@ ${ctx.recalled}
 </recalled_memories>
 
 How to use memory:
-- If a memory is relevant, use it and say so plainly: "Last time, the flat beam snapped at 2.1 kg, so..." Be specific with numbers.
+- If a memory is relevant, use it and say so plainly: "Last time, the $15k swap into an $80k pool lost 9% to price impact, so..." Be specific with numbers.
 - Never propose a configuration that a [FAILURE] memory says already failed, unless you change the thing that caused it and say what you changed.
 - Respect every [CONSTRAINT] (budgets, materials, limits). If the user asks for something that breaks one, point it out.
 - Start from the best [WIN] instead of from defaults.
 - Call \`remember\` when the person tells you something durable: a constraint, a goal, a preference, a fact about their project or situation,
   or when you both learn a general lesson (kind INSIGHT). One fact per call, one clear sentence with numbers and units, written in third person
-  ("Amara's bridge must use at most 50 sticks"). For a CONSTRAINT that maps to dials, also pass \`dials\` (e.g. {"stickBudget":50,"glue":"wood"})
+  ("Amara never swaps into a pool under $50,000 liquidity"). For a CONSTRAINT that maps to dials, also pass \`dials\` (e.g. {"liquidityUsd":50000})
   so next time the bench opens already set to the person's limits. Do NOT remember test results; the bench saves those automatically.
 - Call \`recall\` if you need something specific that isn't in the recalled list.`
     : `

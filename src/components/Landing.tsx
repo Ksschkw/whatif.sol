@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { CATEGORIES, SIMS } from "@/lib/sims";
+import { SIMS } from "@/lib/sims";
 import { BenchIcon, Gear, KnifeSwitch, SketchDefs, Walrus } from "./Doodles";
 import EmailSignup from "./EmailSignup";
 import Icon from "./Icon";
@@ -196,22 +196,14 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
           <div className="max-w-6xl mx-auto pl-12 pr-4 sm:pr-6 md:px-6">
             <div className="max-w-[34rem]">
               <Mark />
-              <Kicker icon="lightbulb">Solana &amp; everyday benches</Kicker>
+              <Kicker icon="lightbulb">Four checks</Kicker>
               <H2>Built for everyday Solana decisions</H2>
               <P>
-                Start on our 4 live Solana Consumer benches (Pre-Swap Safety Check, LP vs Holding, Wallet Crash &amp; Digest, Pay Any Token &amp; RWAs), plus {SIMS.length - 4} classic what-if simulations.
+                Four checks, each answering one plain question before you put money in. Start with the Pre-swap check: it is the one most people need first.
               </P>
             </div>
           </div>
-          <BenchMarquee />
-          <div className="max-w-6xl mx-auto pl-12 pr-4 sm:pr-6 md:px-6 mt-6 flex flex-wrap gap-2">
-            {CATEGORIES.map((c, i) => (
-              <span key={c.id} className="fall flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-ink/30 bg-sheet text-[13px] text-ink-2" style={v(i * 80, i % 2 ? 4 : -4)}>
-                <Icon name={c.icon} className="text-navy" /> {c.label}
-                <span className="mono text-[10.5px] text-ink-3">{SIMS.filter((s) => s.category === c.id).length}</span>
-              </span>
-            ))}
-          </div>
+          <CheckGrid />
         </section>
 
         {/* 6. AI-built benches */}
@@ -306,25 +298,6 @@ const QUESTIONS: Record<string, string> = {
   solana_lp: "If SOL drops 35%, does my Raydium LP still beat just holding?",
   solana_wallet: "What happens to my real Phantom wallet if SOL drops 40%?",
   solana_rwa: "Can I pay a EUR 120 bill with a long-tail token, or hedge with tokenized stocks?",
-  truss: "Which popsicle-stick truss holds the most for the fewest sticks?",
-  shelf: "Will this plank sag under my books?",
-  pulley: "How many ropes to lift a 120 kg engine?",
-  eggdrop: "Parachute or padding: what saves the egg?",
-  rocket: "How much water and pressure to reach 40 m?",
-  projectile: "Best launch angle, air drag, a pendulum on Mars.",
-  braking: "Could you stop in time on a wet road at 80?",
-  roadtrip: "Lagos to Abuja: how many fuel stops?",
-  solar: "Will the battery last the night?",
-  rainwater: "How big a tank so we never run dry?",
-  generator: "What will the gen cost me in fuel each week?",
-  cooling: "Is a 1 HP AC enough for this room?",
-  powerbill: "Which appliance is eating my prepaid units?",
-  savings: "Will ₦60,000 a month beat 25% inflation?",
-  loan: "Flat rate or reducing: what does it really cost?",
-  business: "When does my food stall pay for itself?",
-  queue: "How many cashiers so nobody waits 3 minutes?",
-  outbreak: "Do the hospital beds run out?",
-  evacuation: "Can 500 people get out in 2.5 minutes?",
 };
 
 // ------------------------------------------------------------------ layout bits
@@ -913,88 +886,17 @@ function toPath(ys: number[], max: number) {
   return ys.map((y, i) => `${i ? "L" : "M"}${((i / (ys.length - 1)) * 160).toFixed(1)} ${(78 - (Math.max(0, y) / max) * 74).toFixed(1)}`).join(" ");
 }
 
-/**
- * Every bench, drifting past in two rows going opposite ways. Scrolling the page pushes the rows along
- * (faster scrolling, faster drift). Paused on hover; a still, wrapped grid with reduced motion.
- */
-function BenchMarquee() {
-  const box = useRef<HTMLDivElement>(null);
-  const rows = useRef<(HTMLDivElement | null)[]>([]);
-  const [still, setStill] = useState(false);
-  const half = Math.ceil(SIMS.length / 2);
-  const lines = [SIMS.slice(0, half), SIMS.slice(half)];
-
-  useEffect(() => {
-    const el = box.current;
-    if (!el) return;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const t = setTimeout(() => setStill(true), 0);
-      return () => clearTimeout(t);
-    }
-    let raf = 0, visible = false, hover = false, last = performance.now(), lastY = window.scrollY, push = 0;
-    const offs = [0, 0];
-    const tick = (now: number) => {
-      raf = 0;
-      if (!visible) return;
-      const dt = Math.min(0.05, (now - last) / 1000);
-      last = now;
-      const dy = window.scrollY - lastY;
-      lastY = window.scrollY;
-      push = push * 0.9 + dy * 0.6; // scrolling gives the rows a shove that fades out
-      const speed = hover ? 0 : 28 + push * 6;
-      rows.current.forEach((row, i) => {
-        if (!row) return;
-        const w = row.scrollWidth / 2;
-        offs[i] = (((offs[i] + speed * dt * (i ? -1 : 1)) % w) + w) % w;
-        row.style.transform = `translateX(${-offs[i]}px)`;
-      });
-      raf = requestAnimationFrame(tick);
-    };
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      if (visible && !raf) {
-        last = performance.now();
-        lastY = window.scrollY;
-        raf = requestAnimationFrame(tick);
-      }
-    });
-    io.observe(el);
-    const enter = () => (hover = true), leave = () => (hover = false);
-    el.addEventListener("pointerenter", enter);
-    el.addEventListener("pointerleave", leave);
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(raf);
-      el.removeEventListener("pointerenter", enter);
-      el.removeEventListener("pointerleave", leave);
-    };
-  }, []);
-
-  const card = (s: (typeof SIMS)[number], k: string) => (
-    <div key={k} className="sheet ink-box-soft w-[250px] sm:w-[280px] shrink-0 p-3 flex gap-3 items-start">
-      <BenchIcon simId={s.id} size={42} className="text-navy shrink-0 wobble" />
-      <div className="min-w-0">
-        <h3 className="hand text-[16px] leading-tight">{s.name.replace(/ Bench$/, "")}</h3>
-        <p className="text-[12.5px] text-ink-2 leading-snug mt-0.5">{QUESTIONS[s.id] ?? s.tagline}</p>
-      </div>
-    </div>
-  );
-
-  if (still)
-    return (
-      <div className="max-w-6xl mx-auto pl-12 pr-4 sm:pr-6 md:px-6 mt-8 flex flex-wrap gap-3">{SIMS.map((s) => card(s, s.id))}</div>
-    );
+/** The four Solana checks, each with the plain question it answers. */
+function CheckGrid() {
   return (
-    <div ref={box} className="mt-8 flex flex-col gap-3 overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]" aria-label="All the ready-made benches">
-      {lines.map((line, i) => (
-        <div
-          key={i}
-          ref={(r) => {
-            rows.current[i] = r;
-          }}
-          className="flex gap-3 w-max will-change-transform"
-        >
-          {[...line, ...line].map((s, j) => card(s, `${s.id}-${j}`))}
+    <div className="max-w-6xl mx-auto pl-12 pr-4 sm:pr-6 md:px-6 mt-8 grid sm:grid-cols-2 gap-3" aria-label="The four checks">
+      {SIMS.map((s, i) => (
+        <div key={s.id} className="fall sheet ink-box-soft p-3 flex gap-3 items-start" style={v(i * 80, i % 2 ? 3 : -3)}>
+          <BenchIcon simId={s.id} size={42} className="text-navy shrink-0 wobble" />
+          <div className="min-w-0">
+            <h3 className="hand text-[16px] leading-tight">{s.name.replace(/ Bench$/, "")}</h3>
+            <p className="text-[12.5px] text-ink-2 leading-snug mt-0.5">{QUESTIONS[s.id] ?? s.tagline}</p>
+          </div>
         </div>
       ))}
     </div>

@@ -8,7 +8,7 @@ WhatIf.sol turns live CoinGecko and Solana data into four plain-English consumer
 - **2:30 interactive tour:** [whatifsol.vercel.app/?demo=1](https://whatifsol.vercel.app/?demo=1)
 - **Repository:** [github.com/Ksschkw/whatif.sol](https://github.com/Ksschkw/whatif.sol)
 - **Track:** CoinGecko Long Tail Hackathon — Consumer Apps
-- **Base project:** Forked from [GunroarCannon/playbook](https://github.com/GunroarCannon/playbook) (`@therealgunroar`, Walrus Session 8 winner) — extended with all Solana, CoinGecko, AI tool, and UX features below from **1 Dec onwards**.
+- **Base project:** Forked from [GunroarCannon/playbook](https://github.com/GunroarCannon/playbook) (`@therealgunroar`) — extended with all Solana, CoinGecko, AI tool, and UX features below from **1 Dec onwards**.
 - **Data attribution:** Powered by [CoinGecko API](https://www.coingecko.com/en/api) and Solana mainnet RPC.
 
 ---

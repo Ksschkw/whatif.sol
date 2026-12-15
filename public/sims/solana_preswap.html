@@ -102,45 +102,141 @@ Bench.init({
   },
   onRun(p) {
     publish(p);
-    anim = { t0: performance.now() / 1000, dur: 3.4, done: false, p: { ...p } };
+    anim = { t0: performance.now() / 1000, dur: 7, done: false, p: { ...p } };
   },
-  draw(D, p, _dt, now) {
+  draw(D, p, dt, now) {
     if (!R) publish(p);
-    const { C, W, H } = D;
+    const { C, ctx } = D;
     D.grid();
     const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
     if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
-    const stage = anim && !anim.done ? prog * 5.4 : 99;
-
-    SK.banner(D, "If I buy this token, can I get my money back out?", now, "checking the exits before you walk into a building.");
+    const playing = !!anim && !anim.done;
     const $ = SK.money;
+    const ph = (a, b) => (playing ? SK.phase(prog, a, b) : 1);
+
+    const top = SK.banner(D, "If I buy this token, can I get my money back out?", now, "checking the exits before you walk into a building.") + 12;
+    const F = SK.frame(D, top, { panel: 0.38, rows: 5 });
+    const S = F.scene;
+
+    // ---------- the five checks (same wording as before, now beside the drawing) ----------
     const slip = R.slippagePct;
     const sell = slip >= 5 || R.liquidityUsd < 10000 ? "bad" : slip >= 1.5 || R.liquidityUsd < 50000 ? "warn" : "good";
     const whale = R.top10Pct >= 50 ? "bad" : R.top10Pct >= 30 ? "warn" : "good";
     const mood = R.poolAgeDays < 1 || R.sellPressurePct >= 65 ? "bad" : R.poolAgeDays < 7 || R.sellPressurePct >= 55 ? "warn" : "good";
     const rows = [
-      { icon: "door-open", q: "Can I sell it back easily?", tag: "liquidity + slippage", state: sell,
-        a: sell === "good" ? "Deep pool: your " + $(R.tradeUsd) + " barely moves the price (" + slip.toFixed(1) + "%)"
-          : sell === "warn" ? "Price moves " + slip.toFixed(1) + "% when you buy: you get back ~" + $(R.effectiveReceiveUsd)
-          : "Pool too small: price jumps " + slip.toFixed(0) + "%, you'd keep only ~" + $(R.effectiveReceiveUsd) },
-      { icon: "stamp", q: "Can the creator print more coins?", tag: "mint authority", state: R.mintRevoked ? "good" : "bad",
-        a: R.mintRevoked ? "No: supply is locked for good" : "Yes: they can make unlimited coins and water down yours" },
-      { icon: "key", q: "Can they lock my coins?", tag: "freeze authority", state: R.freezeRevoked ? "good" : "bad",
-        a: R.freezeRevoked ? "No: nobody can freeze your wallet" : "Yes: the issuer can block you from selling" },
-      { icon: "fish", q: "Do a few big wallets own most of it?", tag: "top-10 holders", state: whale,
+      { icon: "door-open", q: "Can I sell it back easily?", state: sell,
+        a: sell === "good" ? "Yes: " + $(R.tradeUsd) + " barely moves the price (" + slip.toFixed(1) + "%)"
+          : sell === "warn" ? "Price moves " + slip.toFixed(1) + "%: you get back ~" + $(R.effectiveReceiveUsd)
+          : "Pool too small: you'd keep only ~" + $(R.effectiveReceiveUsd) },
+      { icon: "stamp", q: "Can the creator print more coins?", state: R.mintRevoked ? "good" : "bad",
+        a: R.mintRevoked ? "No: the coin press is switched off" : "Yes: they can print more and water yours down" },
+      { icon: "key", q: "Can they lock my coins?", state: R.freezeRevoked ? "good" : "bad",
+        a: R.freezeRevoked ? "No: the lock key was thrown away" : "Yes: the issuer can block you from selling" },
+      { icon: "fish", q: "Do a few big wallets own most of it?", state: whale,
         a: whale === "good" ? "Spread out: the top 10 hold " + Math.round(R.top10Pct) + "%"
-          : "Top 10 hold " + Math.round(R.top10Pct) + "%: if they sell, price could drop ~" + Math.round(R.whaleDumpDropPct) + "%" },
-      { icon: "hourglass", q: "Is it brand new, or are people leaving?", tag: "pool age + sell pressure", state: mood,
-        a: R.poolAgeDays < 1 ? "Only " + Math.max(1, Math.round(R.poolAgeDays * 24)) + "h old: most rug pulls happen on day one"
-          : R.sellPressurePct >= 55 ? Math.round(R.sellPressurePct) + "% of trades are sells: people are heading for the exit"
-          : "Around " + (R.poolAgeDays < 10 ? R.poolAgeDays.toFixed(1) : Math.round(R.poolAgeDays)) + " days, trades look balanced" },
+          : "Top 10 hold " + Math.round(R.top10Pct) + "%: a sell-off could cut ~" + Math.round(R.whaleDumpDropPct) + "%" },
+      { icon: "hourglass", q: "Is it brand new, or are people leaving?", state: mood,
+        a: R.poolAgeDays < 1 ? "Only " + Math.max(1, Math.round(R.poolAgeDays * 24)) + "h old: most rugs happen on day one"
+          : R.sellPressurePct >= 55 ? Math.round(R.sellPressurePct) + "% of trades are sells: people are leaving"
+          : (R.poolAgeDays < 10 ? R.poolAgeDays.toFixed(1) : Math.round(R.poolAgeDays)) + " days old, trades look balanced" },
     ];
-    SK.rows(D, rows, SK.TOP, stage);
+    const lit = playing ? [0.3, 0.46, 0.58, 0.76, 0.9].filter((t) => prog >= t).length : 5;
+    if (F.panel) SK.checks(D, rows, F.panel, lit);
+
+    // ---------- the scene: you, the pool (two tanks), the creator's desk ----------
+    const gy = S.b - 16;
+    D.ground(S.x, S.r, gy);
+    const tw = D.clamp(S.w * 0.15, 46, 92), th = D.clamp(S.h * 0.5, 60, 150);
+    const poolX = S.x + S.w * 0.36, tY = gy - th - 18;
+    const lx = poolX, rx = poolX + tw + 30;
+    const base = D.clamp(Math.log10(R.liquidityUsd) / Math.log10(3e6), 0.12, 0.9);
+    const vis = D.clamp((slip / 100) * 3, 0.015, 0.45) * base;
+    const buy = ph(0.04, 0.3), back = ph(0.78, 0.92);
+    const mintIn = R.mintRevoked ? 0 : ph(0.32, 0.46) * 0.12;
+    const dump = whale !== "good" ? ph(0.6, 0.74) * D.clamp(R.whaleDumpDropPct / 100, 0.04, 0.5) * 0.6 : 0;
+    const lLev = base + vis * buy - vis * back * 0.95 - dump * base * 0.5;
+    const rLev = base - vis * buy + vis * back * 0.95 + mintIn + dump * base;
+
+    // legs + the pipe between the tanks (the swap)
+    [lx, rx].forEach((x) => { D.line(x + 8, tY + th, x + 8, gy, { width: 1.4 }); D.line(x + tw - 8, tY + th, x + tw - 8, gy, { width: 1.4 }); });
+    D.line(lx + tw, tY + th - 12, rx, tY + th - 12, { width: 1.4 }); D.line(lx + tw, tY + th - 4, rx, tY + th - 4, { width: 1.4 });
+    const spin = playing && (buy < 1 || (back > 0 && back < 1)) ? now * 6 : 0.4;
+    const wx = (lx + tw + rx) / 2, wy = tY + th - 8;
+    D.circle(wx, wy, 9, { color: C.ink2, fill: C.paper, seed: 88 });
+    for (let k = 0; k < 3; k++) { const a = spin + (k * Math.PI * 2) / 3; D.line(wx, wy, wx + Math.cos(a) * 8, wy + Math.sin(a) * 8, { width: 1.2, single: true, color: C.ink2 }); }
+    D.vessel(lx, tY, tw, th, { kind: "tank", level: lLev, liquid: C.green, alpha: 0.3 });
+    D.vessel(rx, tY, tw, th, { kind: "tank", level: rLev, liquid: C.navy, alpha: 0.25 });
+    D.text("dollars", lx + tw / 2, tY + 14, { size: 11, align: "center", color: C.green });
+    D.text("token", rx + tw / 2, tY + 14, { size: 11, align: "center", color: C.navy });
+    D.text("the trading pool", (lx + rx + tw) / 2, tY - 22, { size: 13, align: "center" });
+    D.text($(R.liquidityUsd) + " deep", (lx + rx + tw) / 2, tY - 8, { size: 11, mono: true, align: "center", color: C.ink2 });
+
+    // whales: fish in the token tank, bigger when a few wallets hold more
+    const nFish = whale === "bad" ? 3 : whale === "warn" ? 2 : 1;
+    const fSize = D.clamp(10 + R.top10Pct * 0.32, 12, 34) * Math.min(1, tw / 80);
+    const surf = tY + th - th * D.clamp(rLev, 0.05, 1);
+    for (let k = 0; k < nFish; k++) {
+      const jumping = whale !== "good" && k === 0 && playing && prog > 0.6 && prog < 0.76;
+      const jt = jumping ? (prog - 0.6) / 0.16 : 0;
+      const fx = rx + tw / 2 + Math.sin(now * (0.9 + k * 0.4) + k * 2) * (tw / 2 - fSize * 0.7);
+      let fy = Math.max(surf + fSize * 0.6, tY + th - 10 - k * (fSize * 0.9)) + Math.sin(now * 2 + k) * 2;
+      if (jumping) fy = surf - Math.sin(jt * Math.PI) * 40;
+      D.icon("fish", fx, Math.min(tY + th - fSize * 0.5, fy), fSize, { color: whale === "good" ? C.ink2 : whale === "warn" ? C.amber : C.red, flip: Math.cos(now * (0.9 + k * 0.4) + k * 2) < 0 });
+    }
+    if (whale !== "good" && (!playing || prog > 0.62)) D.text("big holders: -" + Math.round(R.whaleDumpDropPct) + "% if they sell", rx + tw / 2, tY + th + 34, { size: 10.5, align: "center", color: whale === "bad" ? C.red : C.amber, maxW: tw + 70 });
+
+    // you, with the money
+    const youX = S.x + Math.max(30, S.w * 0.1);
+    const walk = playing && prog < 0.04;
+    D.person(youX, gy, Math.min(52, S.h * 0.32), { pose: playing ? (prog > 0.78 && prog < 0.92 ? "carry" : "stand") : "wave", t: now, color: C.navy, seed: 31 });
+    D.text("you", youX, gy + 13, { size: 11, align: "center", color: C.navy });
+    const bagY = gy - Math.min(52, S.h * 0.32) * 0.55;
+    // dollars go in, tokens come out
+    SK.flow(D, { x: youX + 16, y: bagY }, { x: lx + tw / 2, y: tY + 6 }, playing ? (prog - 0.04) / 0.22 : 0, { sym: "$", color: C.green, lift: 50 });
+    SK.flow(D, { x: rx + tw / 2, y: tY + 6 }, { x: youX + 16, y: bagY }, playing ? (prog - 0.14) / 0.2 : 0, { sym: "T", color: C.navy, lift: 70 });
+    // the exit test: tokens go back, dollars come out (or bounce off a lock)
+    const frozen = !R.freezeRevoked;
+    if (frozen) {
+      if (!playing || prog > 0.46) SK.padlock(D, youX + 20, bagY - 4, 22, C.red, false);
+      SK.flow(D, { x: youX + 16, y: bagY }, { x: (youX + lx) / 2, y: bagY - 20 }, playing ? (prog - 0.78) / 0.14 : 0, { sym: "T", color: C.red, lift: 30, n: 3 });
+    } else {
+      SK.flow(D, { x: youX + 16, y: bagY }, { x: rx + tw / 2, y: tY + 6 }, playing ? (prog - 0.78) / 0.12 : 0, { sym: "T", color: C.navy, lift: 70, n: 4 });
+      SK.flow(D, { x: lx + tw / 2, y: tY + 6 }, { x: youX + 16, y: bagY }, playing ? (prog - 0.84) / 0.12 : 0, { sym: "$", color: sell === "bad" ? C.red : C.green, lift: 50, n: 4 });
+    }
+    if (playing && prog > 0.04 && prog < 0.32) SK.say(D, youX + 10, bagY - 34, "buying " + $(R.tradeUsd) + " of the token", { color: C.navy });
+    if (playing && prog > 0.78) SK.say(D, youX + 10, bagY - 34, frozen ? "I can't sell: it's frozen!" : "selling it back: ~" + $(R.effectiveReceiveUsd), { color: frozen || sell === "bad" ? C.red : C.green });
+
+    // the creator's desk: the coin press (mint) and the lock key (freeze)
+    const cx = Math.min(S.r - 34, rx + tw + Math.max(60, (S.r - rx - tw) / 2));
+    const cH = Math.min(46, S.h * 0.28);
+    D.person(cx, gy, cH, { color: R.mintRevoked && R.freezeRevoked ? C.ink2 : C.red, seed: 57 });
+    D.text("the creator", cx, gy + 13, { size: 11, align: "center", color: C.ink2 });
+    const press = playing && prog > 0.32 && prog < 0.46 ? Math.abs(Math.sin(now * 14)) * 5 : 0;
+    D.icon("stamp", cx - 22, gy - cH - 18 + press, 20, { color: R.mintRevoked ? C.ink3 : C.red });
+    D.icon("key", cx + 22, gy - cH - 18, 18, { color: R.freezeRevoked ? C.ink3 : C.red });
+    if (R.mintRevoked) D.line(cx - 32, gy - cH - 28, cx - 12, gy - cH - 8, { color: C.green, width: 2.2, single: true });
+    if (R.freezeRevoked) D.line(cx + 12, gy - cH - 28, cx + 32, gy - cH - 8, { color: C.green, width: 2.2, single: true });
+    if (!R.mintRevoked) SK.flow(D, { x: cx - 22, y: gy - cH - 26 }, { x: rx + tw / 2, y: tY + 4 }, playing ? (prog - 0.32) / 0.14 : 0, { sym: "+", color: C.red, lift: 40, n: 4, r: 6 });
+
+    // price dial (slippage) and the crowd's mood
+    const gR = D.clamp(S.h * 0.14, 18, 34);
+    const gx0 = S.x + gR + 6, gy0 = S.y + gR + 6;
+    if (S.h >= 130) SK.gauge(D, gx0, gy0, gR, slip * (playing ? buy : 1), 10, { zones: [[0, 0.15, C.green], [0.15, 0.5, C.amber], [0.5, 1, C.red]], label: "price moves " + (slip * (playing ? buy : 1)).toFixed(1) + "%" });
+    const mx = gx0 + gR + 26, mw = Math.min(120, lx - mx - 14);
+    if (mw > 50 && S.h >= 170) {
+      D.icon("hourglass", mx + 6, gy0 - gR + 8, 14, { color: R.poolAgeDays < 1 ? C.red : C.ink2 });
+      D.text(R.poolAgeDays < 1 ? Math.max(1, Math.round(R.poolAgeDays * 24)) + "h old" : Math.round(R.poolAgeDays) + " days old", mx + 18, gy0 - gR + 12, { size: 11, color: R.poolAgeDays < 1 ? C.red : C.ink2, maxW: mw - 18 });
+      const sp = R.sellPressurePct / 100;
+      ctx.globalAlpha = 0.4; ctx.fillStyle = C.green; ctx.fillRect(mx, gy0 - 4, mw * (1 - sp), 9); ctx.fillStyle = C.red; ctx.fillRect(mx + mw * (1 - sp), gy0 - 4, mw * sp, 9); ctx.globalAlpha = 1;
+      D.rect(mx, gy0 - 4, mw, 9, { color: C.ink3, width: 1, seed: 66 });
+      D.text("buys", mx, gy0 + 17, { size: 10, color: C.green }); D.text("sells", mx + mw, gy0 + 17, { size: 10, color: C.red, align: "right" });
+    }
+    if (!anim) SK.hint(D, S.cx, S.b - 2 > gy + 30 ? gy + 28 : S.y + 10, "press RUN TEST to watch the trade play out");
 
     const bad = rows.filter((r) => r.state === "bad").map((r) => ["can't sell easily", "creator can print coins", "creator can lock you", "whales own it", "too new / people leaving"][rows.indexOf(r)]);
     const done = !anim || anim.done;
     const state = R.passed ? (rows.some((r) => r.state === "warn") ? "warn" : "good") : "bad";
-    const text = !done ? "Checking five things a rug-puller hopes you skip..."
+    const text = !done ? (prog < 0.32 ? "Buying the token through the pool..." : prog < 0.6 ? "Checking what the creator can still do..." : prog < 0.78 ? "Watching the big holders..." : "Now the real test: selling it back...")
       : R.passed ? "Looks okay: you'd get ~" + $(R.effectiveReceiveUsd) + " of your " + $(R.tradeUsd) + " back and nobody can trap you. Still never risk money you can't lose."
       : "Careful: " + (bad.join(", ") || "too many small warnings stack up") + ". Skip it, or try a much smaller amount.";
     SK.plain(D, text, done ? state : "off", done ? (R.passed ? "LOOKS OK" : "RISKY") : null);

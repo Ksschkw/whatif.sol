@@ -93,7 +93,7 @@ Bench.init({
   },
   onRun(p) {
     publish(p);
-    anim = { t0: performance.now() / 1000, dur: 3.2, done: false, p: { ...p } };
+    anim = { t0: performance.now() / 1000, dur: 6, done: false, p: { ...p } };
   },
   draw(D, p, _dt, now) {
     if (!R) publish(p);
@@ -108,10 +108,10 @@ Bench.init({
       const ok = R.passed;
       rows = [
         { icon: "shop", q: "The shop's bill", tag: "merchant price", state: "good", a: SK.money(R.merchantAmount) .replace("$", "") + " " + R.currency + " on the receipt, about " + $(R.settlementUsdc, 2) + " at today's rate" },
-        { icon: "coins", q: "What the shop actually receives", tag: "settles in USDC", state: "good", a: $(R.settlementUsdc, 2) + " in USDC, a steady dollar coin: no surprises for them" },
+        { icon: "coins", q: "What the shop actually receives", tag: "settles in USDC", state: "good", a: $(R.settlementUsdc, 2) + " in USDC, a steady dollar coin" },
         { icon: "water", q: "Can the token's pool handle my payment?", tag: "pool depth + slippage", state: ok ? "good" : "bad",
           a: ok ? "Deep enough: price moves only " + R.slippagePct.toFixed(2) + "% (limit " + R.maxSlippagePct + "%)" : "Too shallow: price would move " + R.slippagePct.toFixed(1) + "% (limit " + R.maxSlippagePct + "%)" },
-        { icon: "hand-holding-dollar", q: "What I actually pay", tag: "bill + swap cost", state: ok ? "good" : "warn", a: "about " + $(R.customerPaysUsd, 2) + " of my token (" + $(R.swapCostUsd, 2) + " lost to swapping)" },
+        { icon: "hand-holding-dollar", q: "What I actually pay", tag: "bill + swap cost", state: ok ? "good" : "warn", a: "about " + $(R.customerPaysUsd, 2) + " of my token (" + $(R.swapCostUsd, 2) + " swap cost)" },
       ];
       text = ok ? "You can pay this bill with your token and the shop still gets clean USDC. The swap costs you about " + $(R.swapCostUsd, 2) + "."
         : "This token's pool is too small for a " + $(R.settlementUsdc) + " payment. Pay with a bigger token, or in USDC directly.";
@@ -129,10 +129,103 @@ Bench.init({
         : "You'd lose " + R.drawdownPct.toFixed(1) + "%, past your 20% limit. Move more into tokenized stocks, bonds or gold to cushion it.";
       state = ok ? "good" : "bad"; stamp = ok ? "UMBRELLA WORKS" : "STILL SOAKED";
     }
-    SK.banner(D, R.mode === "pay" ? "Can I pay a shop in euros (or naira) using whatever token I hold?" : "Would stocks, bonds or gold on Solana cushion a crypto crash?", now, R.mode === "pay" ? "an exchange booth that hands the shop dollars." : "an umbrella in case the crypto weather turns.");
-    SK.rows(D, rows, SK.TOP, stage);
+    const playing = !!anim && !anim.done;
+    const top = SK.banner(D, R.mode === "pay" ? "Can I pay a shop in euros (or naira) using whatever token I hold?" : "Would stocks, bonds or gold on Solana cushion a crypto crash?", now, R.mode === "pay" ? "an exchange booth that hands the shop dollars." : "an umbrella in case the crypto weather turns.") + 12;
+    const F = SK.frame(D, top, { panel: 0.38, rows: 4 });
+    const S = F.scene;
+    const lit = playing ? [0.2, 0.45, 0.65, 0.85].filter((t) => prog >= t).length : 4;
+    if (F.panel) SK.checks(D, rows.map((r) => ({ icon: r.icon, q: r.q, a: r.a, state: r.state })), F.panel, lit);
+    const gy = S.b - 18;
+    D.ground(S.x, S.r, gy);
+    const pH = Math.min(46, S.h * 0.3);
+    const { ctx } = D;
+    if (R.mode === "pay") {
+      const ok = R.passed;
+      const youX = S.x + Math.max(24, S.w * 0.09), shopX = S.r - Math.max(40, S.w * 0.14), boothX = S.x + S.w * 0.42;
+      // customer
+      D.person(youX, gy, pH, { pose: !anim ? "wave" : "stand", t: now, color: C.navy, seed: 31 });
+      D.text("you", youX, gy + 14, { size: 11, align: "center", color: C.navy });
+      // exchange booth with the token pool inside
+      const bw = D.clamp(S.w * 0.24, 80, 150), bh = D.clamp(S.h * 0.55, 70, 170), bx = boothX - bw / 2, by = gy - bh;
+      D.rect(bx, by + 18, bw, bh - 18, { seed: 61, width: 1.4, fill: C.fill, fillAlpha: 0.3 });
+      for (let s2 = 0; s2 < 5; s2++) { ctx.globalAlpha = 0.22; ctx.fillStyle = s2 % 2 ? C.paper : C.navy; ctx.fillRect(bx - 6 + (s2 * (bw + 12)) / 5, by, (bw + 12) / 5, 16); ctx.globalAlpha = 1; }
+      D.rect(bx - 6, by, bw + 12, 16, { seed: 62, width: 1.3 });
+      D.text("exchange booth", boothX, by - 6, { size: 12, align: "center" });
+      const tankW = bw * 0.42, tankH = (bh - 30) * 0.7;
+      const depth = D.clamp(Math.log10(R.poolLiquidityUsd) / Math.log10(5e6), 0.08, 0.95);
+      const dip = Math.min(0.6, R.slippagePct / 100 * 4) * (playing ? SK.phase(prog, 0.2, 0.45) : 1);
+      D.vessel(bx + 8, gy - tankH - 6, tankW, tankH, { kind: "tank", level: depth * (1 - dip * 0.5), liquid: C.navy, alpha: 0.28 });
+      D.text("token pool", bx + 8 + tankW / 2, gy - tankH - 12, { size: 9.5, align: "center", color: C.ink2 });
+      const gR = Math.min(22, bw * 0.18);
+      SK.gauge(D, bx + bw - gR - 10, by + 30 + gR, gR, R.slippagePct * (playing ? SK.phase(prog, 0.2, 0.45) : 1), Math.max(2, R.maxSlippagePct * 2), { zones: [[0, 0.5, C.green], [0.5, 1, C.red]], label: R.slippagePct.toFixed(1) + "% moved" });
+      // the shop
+      const sw2 = D.clamp(S.w * 0.2, 70, 130), sh = D.clamp(S.h * 0.5, 60, 150), sx = shopX - sw2 / 2, sy = gy - sh;
+      D.rect(sx, sy + 16, sw2, sh - 16, { seed: 71, width: 1.4 });
+      for (let s2 = 0; s2 < 5; s2++) { ctx.globalAlpha = 0.25; ctx.fillStyle = s2 % 2 ? C.paper : C.green; ctx.fillRect(sx - 6 + (s2 * (sw2 + 12)) / 5, sy, (sw2 + 12) / 5, 16); ctx.globalAlpha = 1; }
+      D.rect(sx - 6, sy, sw2 + 12, 16, { seed: 72, width: 1.3 });
+      D.icon("shop", shopX, sy + 16 + (sh - 16) * 0.4, Math.min(30, sw2 * 0.35), { color: C.green });
+      D.text("the shop", shopX, sy - 6, { size: 12, align: "center" });
+      D.person(shopX + sw2 * 0.25, gy, pH * 0.9, { color: C.ink2, seed: 90, facing: -1, pose: ok && !playing && anim ? "wave" : "stand", t: now });
+      // money moving
+      const handY = gy - pH * 0.55;
+      SK.flow(D, { x: youX + 10, y: handY }, { x: bx + 8 + tankW / 2, y: gy - tankH - 6 }, playing ? (prog - 0.08) / 0.3 : 0, { sym: "T", color: C.navy, lift: 40 });
+      if (ok) {
+        SK.flow(D, { x: bx + bw - 10, y: by + 40 }, { x: shopX - sw2 * 0.2, y: sy + 30 }, playing ? (prog - 0.45) / 0.3 : 0, { sym: "$", color: C.green, lift: 40 });
+      } else if (playing && prog > 0.45) {
+        const t = SK.phase(prog, 0.45, 0.8);
+        for (let c = 0; c < 5; c++) { const x = bx + bw + 4 + c * 9, y = by + 40 + t * (gy - by - 46) * (0.6 + c * 0.1); SK.coin(D, x, Math.min(gy - 6, y), 6, "$", C.red); }
+      }
+      if (!playing && anim) {
+        if (ok) {
+          const rw = Math.min(110, sw2 + 20), rx0 = shopX - rw / 2, ry0 = sy - 58;
+          D.rect(rx0, ry0, rw, 40, { seed: 73, color: C.green, fill: C.paper, fillAlpha: 0.95 });
+          D.text("PAID " + SK.money(R.merchantAmount).replace("$", "") + " " + R.currency, rx0 + rw / 2, ry0 + 16, { size: 11, mono: true, align: "center", color: C.green, maxW: rw - 8 });
+          D.text("got " + $(R.settlementUsdc, 2) + " USDC", rx0 + rw / 2, ry0 + 31, { size: 10, align: "center", color: C.ink2, maxW: rw - 8 });
+        } else SK.say(D, shopX, sy - 24, "payment didn't go through", { color: C.red });
+      }
+      if (playing && prog > 0.08 && prog < 0.4) SK.say(D, youX + 10, handY - 26, "paying with my token", { color: C.navy });
+    } else {
+      const ok = R.passed;
+      const crash = R.cryptoShockPct < 0, k = playing ? SK.phase(prog, 0.2, 0.8) : 1;
+      const cryptoStart = R.portfolioUsd * (1 - R.rwaSharePct / 100), rwaStart = R.portfolioUsd * R.rwaSharePct / 100;
+      const cNow = cryptoStart + (R.cryptoUsd - cryptoStart) * k, rNow = rwaStart + (R.rwaUsd - rwaStart) * k;
+      const jw = D.clamp(S.w * 0.2, 44, 110), jh = D.clamp(S.h * 0.48, 50, 160), jy = gy - jh;
+      const maxV = Math.max(cryptoStart, rwaStart, R.cryptoUsd, R.rwaUsd, 1) * 1.15;
+      const cx1 = S.x + S.w * 0.12, cx2 = S.x + S.w * 0.42;
+      D.vessel(cx1, jy, jw, jh, { kind: "tank", level: cNow / maxV, liquid: C.blue, alpha: 0.28 });
+      D.vessel(cx2, jy, jw, jh, { kind: "tank", level: rNow / maxV, liquid: C.amber, alpha: 0.3 });
+      D.icon("coins", cx1 + jw / 2, jy + jh * 0.72, Math.min(28, jw * 0.4), { color: C.blue });
+      D.icon("landmark", cx2 + jw / 2, jy + jh * 0.72, Math.min(28, jw * 0.4), { color: C.amber });
+      D.text("crypto", cx1 + jw / 2, gy + 14, { size: 11.5, align: "center" });
+      D.text($(cNow), cx1 + jw / 2, gy + 27, { size: 11, mono: true, align: "center", color: cNow < cryptoStart - 0.5 ? C.red : C.ink2 });
+      D.text("real-world", cx2 + jw / 2, gy + 14, { size: 11.5, align: "center" });
+      D.text($(rNow), cx2 + jw / 2, gy + 27, { size: 11, mono: true, align: "center", color: rNow < rwaStart - 0.5 ? C.red : C.ink2 });
+      const cloudR = D.clamp(S.h * 0.14, 18, 40);
+      if (crash) {
+        D.icon("cloud-rain", cx1 + jw / 2, S.y + cloudR, cloudR * 2, { color: C.ink2 });
+        SK.rain(D, { x: cx1 - 6, y: S.y + cloudR * 1.8, w: jw + 12, h: jy - S.y - cloudR * 1.8 + jh * 0.3 }, now, 0.6, C.blue);
+      } else D.icon("sun", cx1 + jw / 2, S.y + cloudR, cloudR * 1.6, { color: C.amber });
+      // umbrella over the real-world jar
+      const ux = cx2 + jw / 2, uy = jy - 16, ur = jw * 0.62;
+      ctx.beginPath(); ctx.arc(ux, uy, ur, Math.PI, 0); ctx.closePath(); ctx.globalAlpha = 0.18; ctx.fillStyle = C.amber; ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = C.amber; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(ux, uy, ur, Math.PI, 0); ctx.stroke();
+      D.line(ux - ur, uy, ux + ur, uy, { color: C.amber, width: 1.4, single: true }); D.line(ux, uy, ux, jy - 2, { color: C.amber, width: 1.4, single: true });
+      // the whole pot against the 20% line
+      const tx = S.x + S.w * 0.74, tw2 = D.clamp(S.w * 0.14, 34, 80), tH = jh + 20, tY = gy - tH;
+      const tot = cNow + rNow, big = R.portfolioUsd * 1.25;
+      const drawdownNow = ((R.portfolioUsd - tot) / R.portfolioUsd) * 100;
+      const col = drawdownNow > 20 ? C.red : C.green;
+      D.vessel(tx, tY, tw2, tH, { kind: "tank", level: tot / big, liquid: col, alpha: 0.28 });
+      const yOf = (v) => tY + tH - (v / big) * tH;
+      ctx.setLineDash([6, 4]); D.line(tx - 8, yOf(R.portfolioUsd * 0.8), tx + tw2 + 8, yOf(R.portfolioUsd * 0.8), { color: C.amber, width: 2, single: true }); ctx.setLineDash([]);
+      D.text("-20% line", tx + tw2 / 2, yOf(R.portfolioUsd * 0.8) - 5, { size: 10, align: "center", color: C.amber });
+      D.text("everything", tx + tw2 / 2, gy + 14, { size: 11.5, align: "center" });
+      D.text($(tot), tx + tw2 / 2, gy + 27, { size: 11, mono: true, align: "center", color: col });
+      if (S.r - tx - tw2 > 30) D.person(S.r - 12, gy, pH, { pose: !anim ? "wave" : !playing && !ok ? "sit" : "stand", t: now, color: C.navy, seed: 31, facing: -1 });
+    }
+    if (!anim) SK.hint(D, S.cx, S.y + 10, "press RUN TEST to watch it play out");
     const done = !anim || anim.done;
-    SK.plain(D, done ? text : "Working through it step by step...", done ? state : "off", done ? stamp : null);
+    SK.plain(D, done ? text : (R.mode === "pay" ? (prog < 0.45 ? "Your token goes to the exchange booth and is swapped..." : "The booth hands the shop steady dollars (USDC)...") : "The crypto jar gets rained on; the real-world jar sits under the umbrella..."), done ? state : "off", done ? stamp : null);
   },
 });
 

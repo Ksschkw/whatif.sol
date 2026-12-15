@@ -97,67 +97,148 @@ Bench.init({
   },
   onRun(p) {
     publish(p);
-    anim = { t0: performance.now() / 1000, dur: 4.0, done: false, p: { ...p } };
+    anim = { t0: performance.now() / 1000, dur: 7, done: false, p: { ...p } };
   },
   draw(D, p, _dt, now) {
     if (!R) publish(p);
-    const { ctx, C, W, H } = D;
+    const { ctx, C } = D;
     D.grid();
     const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
     if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
-    const idx = Math.max(1, Math.floor(prog * R.days));
+    const playing = !!anim && !anim.done;
+    const dayF = (playing ? SK.phase(prog, 0.04, 0.92) : 1) * R.days;
+    const idx = Math.max(0, Math.min(R.days, Math.floor(dayF)));
     const cur = R.series[idx];
     const $ = SK.money;
     const swing = Math.max(0, cur.holdVal - (cur.lpVal - cur.feesEarned));
     const lead = cur.lpVal - cur.holdVal;
+    const ratio = Math.max(0.05, 1 + (R.priceMovePct * (dayF / R.days)) / 100);
 
-    SK.banner(D, "Do I earn more lending my coins to a trading pool than just keeping them?", now, "renting your coins to a market stall: you earn rent, but prices shift.");
+    const top = SK.banner(D, "Do I earn more lending my coins to a trading pool than just keeping them?", now, "renting your coins to a market stall: you earn rent, but prices shift.") + 12;
+    const F = SK.frame(D, top, { panel: 0.34, rows: 4 });
+    const S = F.scene;
+    const gy = S.b - 16;
+    D.ground(S.x, S.r, gy);
 
-    const plainTop = H - 54 - 8;
-    const gx = 58, gyTop = SK.TOP + 20, gw = Math.max(190, W * 0.56 - gx), gy = plainTop - 34, gh = Math.max(90, gy - gyTop);
-    const all = R.series.flatMap((pt) => [pt.holdVal, pt.lpVal]);
-    const minV = Math.min(...all) * 0.94, maxV = Math.max(...all, R.depositUsd) * 1.06, spanV = Math.max(1, maxV - minV);
-    const X = (d) => gx + (d / R.days) * gw, Y = (v) => gy - ((v - minV) / spanV) * gh;
-    D.text("What your money is worth over " + R.days + " days", gx, gyTop - 8, { size: 11.5, color: C.ink2 });
-    D.line(gx, gy, gx + gw, gy, { width: 1.3 }); D.line(gx, gy, gx, gyTop, { width: 1.3 });
-    for (let k = 0; k <= 3; k++) { const v = minV + (spanV * k) / 3; D.text($(v), gx - 6, Y(v) + 4, { size: 9.5, mono: true, align: "right", color: C.ink3 }); }
-    D.text("today", gx, gy + 14, { size: 10, color: C.ink3 }); D.text("day " + R.days, gx + gw, gy + 14, { size: 10, color: C.ink3, align: "right" });
-    const draw = (key, color, dash) => {
-      ctx.strokeStyle = color; ctx.lineWidth = 2.6; if (dash) ctx.setLineDash(dash); ctx.beginPath();
-      for (let i = 0; i <= idx; i++) { const pt = R.series[i]; i ? ctx.lineTo(X(pt.d), Y(pt[key])) : ctx.moveTo(X(pt.d), Y(pt[key])); }
-      ctx.stroke(); ctx.setLineDash([]);
-    };
-    draw("holdVal", C.ink2, [5, 4]); draw("lpVal", lead >= 0 ? C.green : C.red);
-    D.icon("wallet", X(idx) + 2, Y(cur.holdVal) - 12, 16, { color: C.ink2 });
-    D.icon("store", X(idx) + 2, Y(cur.lpVal) + 14, 16, { color: lead >= 0 ? C.green : C.red });
+    // ---------- the market stall with two jars on the counter ----------
+    const stW = D.clamp(S.w * 0.38, 130, 260), stX = S.x + S.w * 0.3, stH = D.clamp(S.h * 0.62, 90, 210);
+    const roofY = gy - stH, counterY = gy - stH * 0.42;
+    D.line(stX + 6, roofY + 10, stX + 6, gy, { width: 1.6 }); D.line(stX + stW - 6, roofY + 10, stX + stW - 6, gy, { width: 1.6 });
+    const stripes = 6;
+    for (let k = 0; k < stripes; k++) {
+      const x = stX - 8 + (k * (stW + 16)) / stripes;
+      ctx.globalAlpha = 0.22; ctx.fillStyle = k % 2 ? C.paper : C.amber; ctx.fillRect(x, roofY, (stW + 16) / stripes, 18); ctx.globalAlpha = 1;
+    }
+    D.rect(stX - 8, roofY, stW + 16, 18, { seed: 41, width: 1.4 });
+    D.rect(stX, counterY, stW, 12, { seed: 42, width: 1.4, fill: C.fill, fillAlpha: 0.5 });
+    D.text("the trading stall", stX + stW / 2, roofY - 8, { size: 12.5, align: "center" });
+    // jars: the pool keeps the two sides equal in value, so as SOL's price moves it sells the winner and buys the loser
+    const jw = D.clamp(stW * 0.24, 30, 54), jh = D.clamp(stH * 0.42, 36, 84), jy = counterY - jh;
+    const solAmt = 1 / Math.sqrt(ratio), usdAmt = Math.sqrt(ratio);
+    const norm = Math.max(1.4, solAmt, usdAmt) * 1.05;
+    D.vessel(stX + stW * 0.1, jy, jw, jh, { kind: "beaker", level: (solAmt / norm), liquid: C.navy, alpha: 0.3 });
+    D.vessel(stX + stW * 0.9 - jw, jy, jw, jh, { kind: "beaker", level: (usdAmt / norm), liquid: C.green, alpha: 0.3 });
+    D.text("SOL", stX + stW * 0.1 + jw / 2, counterY + 26, { size: 11, align: "center", color: C.navy });
+    D.text("dollars", stX + stW * 0.9 - jw / 2, counterY + 26, { size: 11, align: "center", color: C.green });
+    // tip jar for the fees
+    const tipX = stX + stW / 2, tipW = D.clamp(stW * 0.16, 20, 34), tipH = tipW * 1.1;
+    const feeLvl = D.clamp(cur.feesEarned / Math.max(1, R.feesFinal) * 0.85, 0, 0.85);
+    D.vessel(tipX - tipW / 2, counterY - tipH, tipW, tipH, { kind: "beaker", level: feeLvl, liquid: C.amber, alpha: 0.45 });
+    if (stH >= 120) D.text("fees", tipX, counterY - tipH - 6, { size: 10.5, align: "center", color: C.amber });
+    // price sign on the roof
+    const pm = (ratio - 1) * 100;
+    D.text("SOL price " + (pm >= 0 ? "+" : "") + pm.toFixed(0) + "%", stX + stW / 2, roofY + 13, { size: 11, mono: true, align: "center", color: pm >= 0 ? C.green : C.red });
 
-    // right side: two homes for the money, then the tug-of-war
-    const sx = gx + gw + 22, sw = W - sx - 14;
-    const card = (y, icon, title, sub, val, win, seed) => {
-      const col = win ? C.green : C.ink3;
-      D.rect(sx, y, sw, 50, { seed, color: col, fill: col, fillAlpha: win ? 0.12 : 0.04 });
-      D.icon(icon, sx + 22, y + 25, 26, { color: win ? C.green : C.ink2 });
-      D.text(title, sx + 44, y + 19, { size: 12.5, maxW: sw - 50 });
-      D.text(sub, sx + 44, y + 33, { size: 9.5, mono: true, color: C.ink3, maxW: sw - 50 });
-      D.text($(val), sx + 44, y + 46, { size: 12, mono: true, color: win ? C.green : C.ink2 });
-    };
-    card(gyTop - 8, "wallet", "In my pocket", "just hold", cur.holdVal, lead < 0, 21);
-    card(gyTop + 50, "store", "In a trading stall", "liquidity pool", cur.lpVal, lead >= 0, 22);
+    // shoppers walk past and pay the fee into the tip jar
+    const turnover = R.dailyVolumeUsd / Math.max(1, R.poolTvlUsd);
+    const nWalk = D.clamp(Math.round(1 + turnover * 1.5), 1, 4);
+    const pH = Math.min(44, S.h * 0.27);
+    for (let k = 0; k < nWalk; k++) {
+      const speed = 0.09 + k * 0.02;
+      const u = ((now * speed + k / nWalk) % 1);
+      const x = S.x + 10 + u * (S.w - 20);
+      const near = Math.abs(x - tipX) < 18;
+      D.person(x, gy, pH, { pose: "walk", t: now * 1.2 + k, color: C.ink2, seed: 70 + k, facing: 1 });
+      if (near && playing) SK.coin(D, x + 6, gy - pH - 8, 6, "$", C.amber);
+    }
 
-    const ty = gyTop + 124, m = Math.max(1, cur.feesEarned, swing), bw = sw - 8;
-    D.text("Tug of war", sx, ty - 8, { size: 11.5, color: C.ink2 });
-    D.rect(sx, ty, bw * (cur.feesEarned / m), 14, { seed: 31, color: C.green, fill: C.green, fillAlpha: 0.35 });
-    D.text("fees you collect +" + $(cur.feesEarned), sx, ty + 28, { size: 10.5, color: C.green, maxW: sw });
-    D.rect(sx, ty + 36, bw * (swing / m), 14, { seed: 32, color: C.amber, fill: C.amber, fillAlpha: 0.35 });
-    D.text("price-swing cost -" + $(swing), sx, ty + 64, { size: 10.5, color: C.amber, maxW: sw });
-    D.text("(a.k.a. impermanent loss)", sx, ty + 77, { size: 9, mono: true, color: C.ink3 });
+    // you and your pocket (what holding would be worth)
+    const youX = S.x + Math.max(24, S.w * 0.1);
+    D.person(youX, gy, pH * 1.1, { pose: !anim ? "wave" : "stand", t: now, color: C.navy, seed: 31 });
+    D.text("you", youX, gy + 13, { size: 11, align: "center", color: C.navy });
+
+    // the balance: fees on one pan, the price-swing cost on the other
+    const bx = Math.min(S.r - 50, stX + stW + Math.max(60, (S.r - stX - stW) / 2)), bTop = roofY + 20;
+    if (S.r - (stX + stW) > 90) {
+      const arm = Math.min(46, (S.r - stX - stW) / 2 - 6);
+      const tilt = D.clamp((cur.feesEarned - swing) / Math.max(1, swing + cur.feesEarned), -1, 1) * 0.35;
+      D.line(bx, bTop, bx, gy, { width: 1.6 });
+      D.line(bx - 10, gy, bx + 10, gy, { width: 1.6 });
+      const lx = bx - Math.cos(tilt) * arm, ly = bTop - Math.sin(tilt) * arm, rx2 = bx + Math.cos(tilt) * arm, ry = bTop + Math.sin(tilt) * arm;
+      D.line(lx, ly, rx2, ry, { width: 2 });
+      const pan = (x, y, col, label, val, n) => {
+        D.line(x, y, x - 14, y + 22, { width: 1, single: true, color: C.ink2 }); D.line(x, y, x + 14, y + 22, { width: 1, single: true, color: C.ink2 });
+        D.line(x - 16, y + 22, x + 16, y + 22, { width: 1.8, color: col });
+        for (let c = 0; c < n; c++) SK.coin(D, x - 9 + (c % 3) * 9, y + 16 - Math.floor(c / 3) * 8, 5, "", col);
+        D.text(label, x, y + 36, { size: 10, align: "center", color: col, maxW: arm * 2 });
+        D.text(val, x, y + 49, { size: 10.5, mono: true, align: "center", color: col });
+      };
+      const big = Math.max(1, cur.feesEarned, swing);
+      pan(lx, ly, C.green, "fees in", "+" + $(cur.feesEarned), Math.round((cur.feesEarned / big) * 6));
+      pan(rx2, ry, C.amber, "price swing", "-" + $(swing), Math.round((swing / big) * 6));
+    }
+
+    // day counter with sun and moon
+    const dayT = playing ? dayF % 1 : 0.25;
+    D.icon(dayT < 0.5 ? "sun" : "moon", S.x + 12, S.y + 10, 16, { color: dayT < 0.5 ? C.amber : C.navy });
+    D.text("day " + idx + " of " + R.days, S.x + 26, S.y + 15, { size: 12, mono: true, color: C.ink2 });
+
+    // ---------- the panel: what each choice is worth ----------
+    const P = F.panel;
+    if (P) {
+      const pocketWin = lead < 0;
+      if (P.h >= 150) {
+        // two piles of coins: what you'd have in your pocket vs what the stall gives back
+        D.text("what your " + $(R.depositUsd) + " becomes", P.x + P.w / 2, P.y + 6, { size: 12, align: "center", color: C.ink2, maxW: P.w });
+        const baseY = P.y + P.h - 46, maxPile = baseY - (P.y + 30);
+        const big = Math.max(R.depositUsd, ...R.series.map((pt) => Math.max(pt.holdVal, pt.lpVal))) * 1.02;
+        const coinR = D.clamp(P.w * 0.07, 9, 16), step = coinR * 0.55;
+        const pile = (cx, val, icon, title, win, col) => {
+          const hgt = (val / big) * maxPile, n = Math.max(1, Math.round(hgt / step));
+          for (let c = 0; c < n; c++) {
+            const yy = baseY - c * step - coinR * 0.6;
+            ctx.globalAlpha = 0.9; ctx.fillStyle = C.paper; ctx.beginPath(); ctx.ellipse(cx, yy, coinR * 1.3, coinR * 0.55, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+            ctx.globalAlpha = 0.3; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1;
+            ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.stroke();
+          }
+          D.icon(icon, cx, baseY + 16, 20, { color: win ? C.green : C.ink2 });
+          D.text(title, cx, baseY + 34, { size: 11, align: "center", color: C.ink2, maxW: P.w / 2 - 6 });
+          D.text($(val), cx, baseY - n * step - coinR - 4, { size: 12.5, mono: true, align: "center", color: win ? C.green : C.ink2 });
+          if (win && !playing) D.text("better", cx, baseY - n * step - coinR - 20, { size: 11, align: "center", color: C.green });
+        };
+        const startY = baseY - (R.depositUsd / big) * maxPile - coinR * 0.6;
+        ctx.setLineDash([5, 4]); D.line(P.x, startY, P.r, startY, { color: C.ink3, width: 1, single: true }); ctx.setLineDash([]);
+        D.text("put in", P.r, startY - 4, { size: 9.5, align: "right", color: C.ink3 });
+        pile(P.x + P.w * 0.27, cur.holdVal, "wallet", "kept in pocket", pocketWin, C.ink2);
+        pile(P.x + P.w * 0.73, cur.lpVal, "store", "rented to stall", !pocketWin, lead >= 0 ? C.green : C.red);
+      } else {
+        const half = (P.w - 8) / 2, h = Math.min(P.h, 44);
+        [["wallet", "pocket", cur.holdVal, pocketWin], ["store", "stall", cur.lpVal, !pocketWin]].forEach(([icon, t, v, win], i) => {
+          const x = P.x + i * (half + 8), col = win ? C.green : C.ink3;
+          D.rect(x, P.y, half, h, { seed: 21 + i, color: col, fill: col, fillAlpha: win ? 0.12 : 0.04 });
+          D.icon(icon, x + 16, P.y + h / 2, 18, { color: win ? C.green : C.ink2 });
+          D.text(t + " " + $(v), x + 32, P.y + h / 2 + 4, { size: 12, mono: true, maxW: half - 36, color: win ? C.green : C.ink2 });
+        });
+      }
+    }
+    if (!anim) SK.hint(D, S.cx, S.y + 34, "press RUN TEST to play out " + R.days + " days");
 
     const done = !anim || anim.done;
     const text = R.passed
       ? "Fees (+" + $(R.feesFinal) + ") beat the price-swing cost, so the stall ends " + $(Math.abs(R.diffUsd)) + " ahead of just holding."
       : "The price moved " + R.priceMovePct + "%, so the stall lost " + $(swing) + " to swings but only earned " + $(R.feesFinal) + " in fees. Holding wins by " + $(Math.abs(R.diffUsd)) + ".";
-    SK.plain(D, done ? text : "Playing out " + R.days + " days of trading...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "STALL WINS" : "POCKET WINS") : null);
-  },
+    SK.plain(D, done ? text : "Day " + idx + ": the stall sells the coin that rises and buys the one that falls, and shoppers pay fees.", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "STALL WINS" : "POCKET WINS") : null);
+  }
 });
 
 function finish(p) {

@@ -35,13 +35,13 @@
     /** Top strip: a little guide waves and asks the one question this bench answers. */
     banner(D, question, t, analogy) {
       const { C, W } = D;
-      const h = analogy ? 52 : 40;
+      const h = analogy && D.H >= 400 ? 52 : 40;
       D.person(26, 12 + h - 2, 38, { pose: "wave", t, color: C.navy });
       const bx = 52, bw = W - bx - 14;
       D.rect(bx, 12, bw, h, { seed: 5, color: C.ink3, fill: C.fill, fillAlpha: 0.7 });
       D.text("THE QUESTION", bx + 10, 25, { size: 9.5, mono: true, color: C.ink3 });
       D.text(question, bx + 10, 42, { size: 14, maxW: bw - 20, color: C.ink });
-      if (analogy) D.text("Think of it like " + analogy, bx + 10, 57, { size: 10.5, maxW: bw - 20, color: C.ink2 });
+      if (analogy && h > 40) D.text("Think of it like " + analogy, bx + 10, 57, { size: 10.5, maxW: bw - 20, color: C.ink2 });
       return 12 + h;
     },
 
@@ -77,7 +77,7 @@
     plain(D, text, state, stampText, hint) {
       const { C, W, H, ctx } = D;
       const col = STATE_COL(C)[state] || C.ink2;
-      const h = 54, y = H - h - 8, x = 14, w = W - 28;
+      const h = H < 400 ? 46 : 54, y = H - h - 8, x = 14, w = W - 28;
       D.rect(x, y, w, h, { seed: 77, color: col, fill: col, fillAlpha: 0.1 });
       D.text("IN PLAIN WORDS", x + 10, y + 15, { size: 9.5, mono: true, color: col });
       let tw = w - 20;
@@ -90,7 +90,7 @@
         ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 2.4; ctx.globalAlpha = 0.9;
         ctx.strokeRect(-sw / 2, -15, sw, 30); ctx.fillText(stampText, 0, 1); ctx.restore();
       }
-      wrap(D, text, x + 10, y + 32, tw, 15, { size: 12.5, maxLines: 2 });
+      wrap(D, text, x + 10, y + 32, tw, 15, { size: 12.5, maxLines: h < 54 ? 1 : 2 });
       if (hint) D.text(hint, W - 16, y - 5, { size: 10.5, align: "right", color: C.ink3, maxW: w });
       return y;
     },
@@ -121,6 +121,154 @@
       ctx.fillStyle = C.ink; ctx.beginPath(); ctx.moveTo(px, y - 2); ctx.lineTo(px - 5, y - 9); ctx.lineTo(px + 5, y - 9); ctx.closePath(); ctx.fill();
       if (o.left) D.text(o.left, x, y + h + 13, { size: 10.5, color: C.ink3 });
       if (o.right) D.text(o.right, x + w, y + h + 13, { size: 10.5, color: C.ink3, align: "right" });
+    },
+
+    // ---------- scene kit: the "show it happening" layer (rule 5) ----------
+
+    /** Eased local progress of a phase that runs from a to b of the whole animation (0..1). */
+    phase(prog, a, b) { const t = Math.min(1, Math.max(0, (prog - a) / Math.max(1e-6, b - a))); return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; },
+
+    /**
+     * Split the space between the banner and the plain-words strip into a scene (the drawing)
+     * and a side panel (the checklist). Wide sheets: scene left, panel right. Narrow: scene on top.
+     */
+    frame(D, top, o = {}) {
+      const { W, H } = D;
+      const plainH = H < 400 ? 46 : 54, bottom = H - plainH - 8 - 10;
+      const share = o.panel ?? 0.36, gap = 14, x0 = 14, x1 = W - 14;
+      const R = (x, y, w, h) => ({ x, y, w, h, cx: x + w / 2, cy: y + h / 2, r: x + w, b: y + h });
+      const bh = Math.max(60, bottom - top);
+      if (!share) return { scene: R(x0, top, x1 - x0, bh), panel: null, narrow: false };
+      if (W >= 700 && W / H >= 1.25) {
+        const pw = Math.round((x1 - x0 - gap) * share);
+        return { scene: R(x0, top, x1 - x0 - gap - pw, bh), panel: R(x1 - pw, top, pw, bh), narrow: false };
+      }
+      const rows = o.rows || 4;
+      let ph = Math.round(Math.min(bh * 0.4, 30 * rows + 6));
+      if (ph < rows * 24 + 4 * (rows - 1)) ph = Math.min(48, Math.round(bh * 0.34)); // too short for rows: a strip of lights
+      return { scene: R(x0, top, x1 - x0, bh - ph - 8), panel: R(x0, top + bh - ph, x1 - x0, ph), narrow: true };
+    },
+
+    /** Compact checklist inside a box: light, icon, plain question, plain answer. Rows light up while stage runs 0..n. */
+    checks(D, list, box, stage) {
+      const { C } = D;
+      const n = list.length, gap = 5;
+      if (box.h < n * 24 + gap * (n - 1)) {
+        // strip mode: one small tile per check, and one line saying the newest answer
+        const tw = (box.w - gap * (n - 1)) / n, th = Math.min(24, box.h * 0.5);
+        list.forEach((r, i) => {
+          const x = box.x + i * (tw + gap), on = i < stage;
+          const col = on ? (STATE_COL(C)[r.state] || C.ink3) : C.ink3;
+          D.rect(x, box.y, tw, th, { seed: 211 + i * 7, color: col, fill: on ? col : C.fill, fillAlpha: on ? 0.1 : 0.35, width: 1.2 });
+          SK.light(D, x + 10, box.y + th / 2, on ? r.state : "off", Math.min(6, th / 3.4));
+          D.icon(r.icon, x + 26, box.y + th / 2, Math.min(16, th - 6), { color: col });
+        });
+        const lit = Math.min(n, Math.floor(stage));
+        const worst = list.slice(0, lit).find((r) => r.state === "bad") || list.slice(0, lit).find((r) => r.state === "warn");
+        const pick = stage >= n ? worst || list[n - 1] : lit > 0 ? list[lit - 1] : null;
+        const col = pick ? STATE_COL(C)[pick.state] || C.ink2 : C.ink3;
+        D.text(pick ? pick.a : "the " + n + " checks light up as the test runs", box.x + 2, box.y + th + Math.min(15, box.h - th - 2), { size: 11, maxW: box.w - 4, color: col });
+        return;
+      }
+      const rh = Math.max(22, Math.min(54, (box.h - gap * (n - 1)) / n));
+      const tall = rh >= 40;
+      list.forEach((r, i) => {
+        const y = box.y + i * (rh + gap), on = i < stage;
+        const col = on ? (STATE_COL(C)[r.state] || C.ink3) : C.ink3;
+        D.rect(box.x, y, box.w, rh, { seed: 211 + i * 7, color: col, fill: on ? col : C.fill, fillAlpha: on ? 0.08 : 0.35, width: 1.3 });
+        SK.light(D, box.x + 14, y + rh / 2, on ? r.state : "off", Math.min(8, rh / 3.2));
+        const isz = Math.min(20, rh - 10);
+        D.icon(r.icon, box.x + 38, y + rh / 2, isz, { color: col });
+        const tx = box.x + 54, tw = box.w - 60;
+        if (tall) {
+          D.text(r.q, tx, y + rh / 2 - 4, { size: 12.5, maxW: tw, color: C.ink });
+          D.text(on ? r.a : "checking soon...", tx, y + rh / 2 + 12, { size: 11, maxW: tw, color: on ? col : C.ink3 });
+        } else {
+          D.text(on ? r.a : r.q, tx, y + rh / 2 + 4, { size: 11.5, maxW: tw, color: on ? col : C.ink2 });
+        }
+        if (i === Math.floor(stage) && stage < n) D.icon("eye", box.r - 14, y + rh / 2, 14, { color: C.ink2 });
+      });
+    },
+
+    /** A hand-drawn coin with a letter on it. */
+    coin(D, x, y, r, sym, col, o = {}) {
+      const { ctx } = D;
+      ctx.globalAlpha = (o.alpha ?? 1) * 0.28; ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = o.alpha ?? 1;
+      D.circle(x, y, r, { color: col, width: 1.4, seed: o.seed ?? 401 });
+      if (r >= 5) D.text(sym, x, y + r * 0.42, { size: Math.max(8, r * 1.15), mono: true, align: "center", color: col });
+      ctx.globalAlpha = 1;
+    },
+
+    /** Coins flying along an arc from a to b. t = 0..1 progress of the stream; n coins spaced along it. */
+    flow(D, a, b, t, o = {}) {
+      if (t <= 0 || t >= 1.25) return;
+      const n = o.n || 5, lift = o.lift ?? 60;
+      for (let k = 0; k < n; k++) {
+        const u = t * 1.25 - (k / n) * 0.25;
+        if (u <= 0 || u >= 1) continue;
+        const x = a.x + (b.x - a.x) * u, y = a.y + (b.y - a.y) * u - Math.sin(u * Math.PI) * lift;
+        SK.coin(D, x, y, o.r || 7, o.sym || "$", o.color || D.C.green, { seed: 430 + k });
+      }
+    },
+
+    /** A dial from 0 to max: green, amber and red zones, a needle at v and a caption. */
+    gauge(D, cx, cy, r, v, max, o = {}) {
+      const { C, ctx } = D;
+      const zones = o.zones || [[0, 0.15, C.green], [0.15, 0.5, C.amber], [0.5, 1, C.red]];
+      ctx.lineWidth = Math.max(5, r * 0.2);
+      for (const [a, b, col] of zones) {
+        ctx.strokeStyle = col; ctx.globalAlpha = 0.35; ctx.beginPath();
+        ctx.arc(cx, cy, r, Math.PI + a * Math.PI, Math.PI + b * Math.PI); ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      D.circle(cx, cy, 3, { color: C.ink, fill: C.ink, seed: 61 });
+      const f = Math.max(0, Math.min(1, v / max)), ang = Math.PI + f * Math.PI;
+      D.line(cx, cy, cx + Math.cos(ang) * r * 0.92, cy + Math.sin(ang) * r * 0.92, { width: 2.2, single: true, rough: 0.2, color: C.ink });
+      if (o.label) D.text(o.label, cx, cy + 16, { size: 11, align: "center", color: C.ink2, maxW: r * 3 });
+      if (o.value) D.text(o.value, cx, cy - r * 0.35, { size: 12, mono: true, align: "center", color: o.valueColor || C.ink });
+    },
+
+    /** A padlock, shut or open. */
+    padlock(D, x, y, s, col, open) {
+      const { ctx } = D;
+      ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.6, s / 9);
+      ctx.beginPath();
+      if (open) ctx.arc(x - s * 0.28, y - s * 0.22, s * 0.26, Math.PI, Math.PI * 1.95);
+      else ctx.arc(x, y - s * 0.22, s * 0.26, Math.PI, 0);
+      ctx.stroke();
+      D.rect(x - s * 0.4, y - s * 0.22, s * 0.8, s * 0.62, { color: col, fill: col, fillAlpha: 0.25, seed: 77, width: 1.6 });
+      D.circle(x, y + s * 0.08, s * 0.07, { color: col, fill: col, seed: 78 });
+    },
+
+    /** A little speech bubble over a figure. */
+    say(D, x, y, text, o = {}) {
+      const { C, ctx } = D;
+      ctx.font = "12px 'Architects Daughter', 'Comic Sans MS', cursive";
+      const w = Math.min(o.maxW || 190, ctx.measureText(text).width + 16), h = 22;
+      const bx = Math.max(4, Math.min(D.W - w - 4, x - w / 2));
+      D.rect(bx, y - h, w, h, { seed: 97, color: o.color || C.ink2, fill: C.paper, fillAlpha: 0.95, width: 1.2 });
+      D.line(x - 4, y, x, y + 7, { color: o.color || C.ink2, width: 1.2, single: true });
+      D.line(x + 4, y, x, y + 7, { color: o.color || C.ink2, width: 1.2, single: true });
+      D.text(text, bx + w / 2, y - 7, { size: 12, align: "center", color: o.color || C.ink, maxW: w - 8 });
+    },
+
+    /** Slanted rain streaks inside a box. */
+    rain(D, b, t, amount, col) {
+      const { ctx } = D;
+      const n = Math.round(8 + amount * 50);
+      const rr = D.rng(9);
+      ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.globalAlpha = 0.55; ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const x0 = b.x + rr() * b.w, ph = (t * (0.9 + rr() * 0.6) + rr()) % 1, y = b.y + ph * b.h;
+        ctx.moveTo(x0 - ph * 10, y); ctx.lineTo(x0 - ph * 10 - 4, y + 10);
+      }
+      ctx.stroke(); ctx.globalAlpha = 1;
+    },
+
+    /** A grey "press RUN TEST" hint shown while nothing is playing. */
+    hint(D, x, y, text, align = "center") {
+      D.text(text || "press RUN TEST to watch it play out", x, y, { size: 11.5, align, color: D.C.ink3 });
     },
 
     money(v, d = 0) { return "$" + Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d }); },

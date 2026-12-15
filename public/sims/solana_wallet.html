@@ -99,65 +99,124 @@ Bench.init({
   },
   onRun(p) {
     publish(p);
-    anim = { t0: performance.now() / 1000, dur: 3.5, done: false, p: { ...p } };
+    anim = { t0: performance.now() / 1000, dur: 6, done: false, p: { ...p } };
   },
   draw(D, p, _dt, now) {
     if (!R) publish(p);
-    const { ctx, C, W, H } = D;
+    const { ctx, C } = D;
     D.grid();
     const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
     if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
-    const $ = SK.money, lerp = (a, b) => a + (b - a) * prog;
+    const playing = !!anim && !anim.done;
+    const $ = SK.money;
+    const k = playing ? SK.phase(prog, 0.15, 0.85) : 1;
+    const lerp = (a, b) => a + (b - a) * k;
+    const crash = R.solShockPct < 0, sev = Math.min(1, Math.abs(R.solShockPct) / 60);
     const segs = [
-      { name: "Dollar coins", sub: "steady", a: R.stableStart, b: R.stableEnd, col: C.green },
-      { name: "SOL", sub: "the main coin", a: R.solStart, b: R.solEnd, col: C.blue },
-      { name: "Long-tail coins", sub: "the wild ones", a: R.altStart, b: R.altEnd, col: C.red },
+      { name: "dollar coins", sub: "steady", a: R.stableStart, b: R.stableEnd, col: C.green, sym: "$", safe: true },
+      { name: "SOL", sub: "the main coin", a: R.solStart, b: R.solEnd, col: C.blue, sym: "S" },
+      { name: "long-tail coins", sub: "the wild ones", a: R.altStart, b: R.altEnd, col: C.red, sym: "?" },
     ];
     const total = segs.reduce((s, g) => s + lerp(g.a, g.b), 0);
     const below = total < R.targetFloorUsd;
 
-    SK.banner(D, "If the market " + (R.solShockPct >= 0 ? "rallies" : "crashes") + ", where does my wallet end up?", now, "a weather forecast for your money: dollar coins are the roof.");
+    const top = SK.banner(D, "If the market " + (crash ? "crashes" : "rallies") + ", where does my wallet end up?", now, "a weather forecast for your money: dollar coins are the roof.") + 12;
+    const F = SK.frame(D, top, { panel: 0.3, rows: 4 });
+    const S = F.scene;
+    const gy = S.b - 30;
+    D.ground(S.x, S.r, gy);
 
-    // weather panel
-    const wx = 14, ww = Math.min(170, W * 0.34), top = SK.TOP, plainTop = H - 54 - 8;
-    const sev = Math.abs(R.solShockPct);
-    const icon = R.solShockPct >= 15 ? "sun" : R.solShockPct <= -30 ? "cloud-bolt" : R.solShockPct <= -8 ? "cloud-rain" : "cloud";
-    D.icon(icon, wx + ww / 2, top + 36, 44 + Math.min(20, sev / 4), { color: R.solShockPct >= 0 ? C.amber : C.ink2 });
-    D.text("SOL " + (R.solShockPct >= 0 ? "+" : "") + R.solShockPct + "%", wx + ww / 2, top + 82, { size: 15, mono: true, align: "center", color: R.solShockPct >= 0 ? C.green : C.red });
-    D.text("long-tail usually moves ~1.5x as much", wx + ww / 2, top + 98, { size: 10.5, align: "center", color: C.ink3, maxW: ww });
+    // ---------- the weather over the jars ----------
+    const skyY = S.y + 4, cloudR = D.clamp(S.h * 0.16, 22, 46);
+    const stormOn = !anim ? 0.35 : playing ? SK.phase(prog, 0.05, 0.2) * (1 - SK.phase(prog, 0.85, 1) * 0.6) : 0.4;
+    const jw = D.clamp(S.w * 0.17, 40, 96), gap = (S.w - jw * 3) / 4;
+    const jh = D.clamp(S.h * 0.46, 50, 170), jy = gy - jh;
+    const maxV = Math.max(...segs.map((g) => Math.max(g.a, g.b)), 1) * 1.15;
+    const xs = segs.map((_, i) => S.x + gap + i * (jw + gap));
+    if (crash) {
+      D.icon(sev > 0.5 ? "cloud-bolt" : "cloud-rain", xs[1] + jw + gap / 2, skyY + cloudR * 0.6, cloudR * 2.2, { color: C.ink2 });
+      if (stormOn > 0) SK.rain(D, { x: xs[1] - 6, y: skyY + cloudR * 1.3, w: xs[2] + jw - xs[1] + 12, h: jy - skyY - cloudR * 1.3 + jh * 0.2 }, now, stormOn * (0.3 + sev), C.blue);
+      const flash = playing && sev > 0.5 && Math.sin(now * 9) > 0.93;
+      if (flash) D.line(xs[2] + jw * 0.6, skyY + cloudR * 1.4, xs[2] + jw * 0.4, jy - 6, { color: C.amber, width: 3, single: false });
+    } else {
+      const sr = cloudR * 0.9, sx = xs[1] + jw + gap / 2, sy = skyY + sr * 0.8;
+      for (let r = 0; r < 10; r++) { const a = now * 0.4 + (r * Math.PI) / 5; D.line(sx + Math.cos(a) * sr * 0.9, sy + Math.sin(a) * sr * 0.9, sx + Math.cos(a) * sr * 1.3, sy + Math.sin(a) * sr * 1.3, { color: C.amber, width: 1.6, single: true }); }
+      D.icon("sun", sx, sy, sr * 1.5, { color: C.amber });
+    }
+    const lx0 = S.h < 240 ? S.r : S.x, la = S.h < 240 ? "right" : "left";
+    D.text("SOL " + (R.solShockPct >= 0 ? "+" : "") + R.solShockPct + "%", lx0, skyY + 12, { size: 14, mono: true, color: crash ? C.red : C.green, align: la });
+    D.text("wild coins move ~1.5x", lx0, skyY + 28, { size: 10.5, color: C.ink3, align: la });
+
+    // ---------- three jars ----------
     segs.forEach((g, i) => {
-      const y = top + 122 + i * 30;
-      ctx.fillStyle = g.col; ctx.globalAlpha = 0.4; ctx.fillRect(wx + 4, y - 11, 14, 14); ctx.globalAlpha = 1;
-      D.text(g.name, wx + 24, y, { size: 12, maxW: ww - 24 });
-      D.text(g.sub, wx + 24, y + 12, { size: 9.5, mono: true, color: C.ink3, maxW: ww - 24 });
+      const v = lerp(g.a, g.b), x = xs[i];
+      D.vessel(x, jy, jw, jh, { kind: "tank", level: v / maxV, liquid: g.col, alpha: 0.28 });
+      // coins inside the jar, stacked as far as the level goes
+      const coinR = Math.min(9, jw / 7), lvlY = jy + jh - (v / maxV) * jh;
+      const cols = Math.max(1, Math.floor((jw - 8) / (coinR * 2.3))), rowsFit = Math.max(0, Math.floor((jy + jh - lvlY - 4) / (coinR * 2.1)));
+      for (let rI = 0; rI < rowsFit; rI++) for (let cI = 0; cI < cols; cI++) {
+        const off = rI % 2 ? coinR * 0.9 : 0;
+        const cx = x + 4 + coinR + off + cI * ((jw - 8 - coinR * 2 - coinR * 0.9) / Math.max(1, cols - 1));
+        SK.coin(D, cx, jy + jh - coinR - 3 - rI * coinR * 2.1, coinR, g.sym, g.col, { seed: 300 + rI * 9 + cI, alpha: 0.85 });
+      }
+      // value change pops out of the jar
+      const dv = g.b - g.a;
+      if (playing && Math.abs(dv) > 1 && prog > 0.15 && prog < 0.9) {
+        const t = ((now * 0.9 + i * 0.3) % 1);
+        const y = lvlY - 6 - t * 34;
+        SK.coin(D, x + jw / 2 + Math.sin(t * 6 + i) * 8, dv < 0 ? y : lvlY - 40 + t * 34, coinR, dv < 0 ? "-" : "+", dv < 0 ? C.red : C.green, { alpha: 1 - t * 0.6 });
+      }
+      if (g.safe && g.a > 0) {
+        // an umbrella keeps the dollar coins dry
+        const ux = x + jw / 2, uy = jy - 18, ur = jw * 0.62;
+        ctx.beginPath(); ctx.arc(ux, uy, ur, Math.PI, 0); ctx.closePath();
+        ctx.globalAlpha = 0.18; ctx.fillStyle = C.green; ctx.fill(); ctx.globalAlpha = 1;
+        D.line(ux - ur, uy, ux + ur, uy, { color: C.green, width: 1.4 });
+        ctx.strokeStyle = C.green; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(ux, uy, ur, Math.PI, 0); ctx.stroke();
+        D.line(ux, uy, ux, jy - 2, { color: C.green, width: 1.4, single: true });
+      }
+      D.text(g.name, x + jw / 2, gy + 14, { size: 11.5, align: "center", maxW: jw + gap - 6 });
+      D.text($(v), x + jw / 2, gy + 27, { size: 11, mono: true, align: "center", color: v < g.a - 0.5 ? C.red : v > g.a + 0.5 ? C.green : C.ink2 });
     });
+    // you, watching the storm
+    const youX = S.r - 14;
+    if (S.r - (xs[2] + jw) > 26) {
+      const endBad = !R.passed && (!anim || anim.done);
+      D.person(youX, gy, Math.min(42, S.h * 0.25), { pose: endBad ? "sit" : !anim ? "wave" : "stand", t: now, color: C.navy, seed: 31, facing: -1 });
+    }
 
-    // before / after stacks
-    const gx = wx + ww + 28, gw = W - gx - 16, gy = plainTop - 30, gyTop = top + 14, gh = gy - gyTop;
-    const maxV = Math.max(R.portfolioUsd, total, R.targetFloorUsd, 1) * 1.12, Y = (v) => gy - (v / maxV) * gh;
-    D.line(gx, gy, gx + gw, gy, { width: 1.3 });
-    const colW = Math.min(90, gw * 0.3), xs = [gx + gw * 0.2 - colW / 2, gx + gw * 0.68 - colW / 2];
-    [["Before", false], ["After", true]].forEach(([label, after], k) => {
-      let acc = 0;
-      segs.forEach((g, i) => {
-        const v = after ? lerp(g.a, g.b) : g.a, h = (v / maxV) * gh, y = gy - acc - h; acc += h;
-        D.rect(xs[k], y, colW, Math.max(1, h), { seed: 50 + i + k * 5, color: g.col, fill: g.col, fillAlpha: 0.3 });
-        if (h > 15) D.text($(v), xs[k] + colW / 2, y + h / 2 + 4, { size: 10.5, mono: true, align: "center", color: C.ink });
-      });
-      const tot = after ? total : R.portfolioUsd;
-      D.text($(tot), xs[k] + colW / 2, gy - acc - 8, { size: 12, mono: true, align: "center", color: after && below ? C.red : C.ink });
-      D.text(label, xs[k] + colW / 2, gy + 16, { size: 12.5, align: "center" });
-    });
-    D.line(gx, Y(R.targetFloorUsd), gx + gw, Y(R.targetFloorUsd), { color: C.amber, dash: [6, 4], width: 2, single: true });
-    D.text("my safety floor " + $(R.targetFloorUsd), gx + gw, Y(R.targetFloorUsd) - 6, { size: 11, align: "right", color: C.amber });
+    // ---------- the panel: the whole wallet against your floor ----------
+    const P = F.panel;
+    const lineCol = below ? C.red : C.green;
+    if (P && P.h >= 150) {
+      const tw2 = Math.min(90, P.w * 0.42), tx = P.x + (P.w - tw2) / 2 - 10, tTop = P.y + 30, tH = P.h - 70;
+      const big = Math.max(R.portfolioUsd, R.finalUsd, R.targetFloorUsd) * 1.08;
+      D.text("my whole wallet", P.x + P.w / 2, P.y + 8, { size: 12, align: "center", color: C.ink2 });
+      D.vessel(tx, tTop, tw2, tH, { kind: "tank", level: total / big, liquid: lineCol, alpha: 0.28 });
+      const yOf = (v) => tTop + tH - (v / big) * tH;
+      ctx.setLineDash([6, 4]); D.line(tx - 10, yOf(R.targetFloorUsd), tx + tw2 + 10, yOf(R.targetFloorUsd), { color: C.amber, width: 2, single: true }); ctx.setLineDash([]);
+      D.text("floor " + $(R.targetFloorUsd), tx + tw2 + 12, yOf(R.targetFloorUsd) + 4, { size: 10.5, color: C.amber, maxW: P.r - tx - tw2 - 12 });
+      D.line(tx - 6, yOf(R.portfolioUsd), tx, yOf(R.portfolioUsd), { color: C.ink3, width: 1.4, single: true });
+      D.text("start " + $(R.portfolioUsd), tx - 8, yOf(R.portfolioUsd) + 4, { size: 9.5, align: "right", color: C.ink3, maxW: tx - P.x - 8 });
+      D.text($(total), tx + tw2 / 2, tTop + tH + 22, { size: 15, mono: true, align: "center", color: lineCol });
+      if (below) D.text("below your floor", tx + tw2 / 2, tTop + tH + 38, { size: 11, align: "center", color: C.red });
+    } else if (P) {
+      const h = Math.min(P.h, 40), big = Math.max(R.portfolioUsd, R.targetFloorUsd) * 1.08;
+      D.rect(P.x, P.y, P.w, h, { seed: 77, color: C.ink3, width: 1.2 });
+      ctx.globalAlpha = 0.3; ctx.fillStyle = lineCol; ctx.fillRect(P.x + 2, P.y + 2, (P.w - 4) * Math.min(1, total / big), h - 4); ctx.globalAlpha = 1;
+      const fx = P.x + (P.w * R.targetFloorUsd) / big;
+      D.line(fx, P.y - 4, fx, P.y + h + 4, { color: C.amber, width: 2, single: true });
+      D.text("wallet " + $(total) + (below ? ": below floor" : ""), P.x + 8, P.y + h / 2 + 4, { size: 12, mono: true, color: lineCol, maxW: P.w - 16 });
+    }
+    if (!anim) SK.hint(D, S.cx, gy + 44 < S.b + 12 ? gy + 42 : S.y + 48, "press RUN TEST to send the storm through");
 
     const done = !anim || anim.done;
     const altShare = Math.round((R.altStart / R.portfolioUsd) * 100);
     const text = R.passed
-      ? "Even after " + (R.solShockPct < 0 ? "the drop" : "this move") + " you'd hold ~" + $(R.finalUsd) + ", above your " + $(R.targetFloorUsd) + " floor" + (R.stableStart > 0 ? ". The steady dollar coins cushion the fall." : ".")
+      ? "Even after " + (crash ? "the drop" : "this move") + " you'd hold ~" + $(R.finalUsd) + ", above your " + $(R.targetFloorUsd) + " floor" + (R.stableStart > 0 ? (crash ? ". The steady dollar coins cushion the fall." : ". The dollar coins stay steady either way.") : ".")
       : "Ouch: ~" + $(R.finalUsd) + ", " + $(R.targetFloorUsd - R.finalUsd) + " below your floor. The " + altShare + "% in wild long-tail coins hurts most; add dollar coins to soften it.";
-    SK.plain(D, done ? text : "Running the storm...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "FLOOR HELD" : "BELOW FLOOR") : null);
-  },
+    SK.plain(D, done ? text : crash ? "The storm hits: SOL drops, the wild coins drop harder, the dollar coins stay dry..." : "Sunny day: SOL rises and the wild coins rise faster...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "FLOOR HELD" : "BELOW FLOOR") : null);
+  }
 });
 
 function finish(p) {

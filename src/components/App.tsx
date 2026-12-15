@@ -94,6 +94,16 @@ function dialsFromMessages(simId: string, messages: UIMessage[]) {
   return { simId: current, dials };
 }
 
+/** A build or fix reply. A timed-out or crashed server sends a page, not JSON: say that in plain words. */
+async function readBuild(res: Response) {
+  const text = await res.text();
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { error: res.status === 504 || res.status === 429 ? "The AI took too long or hit its free limit for this minute. Wait a minute and try again." : `The server had a problem (${res.status}). Try again in a minute.` };
+  }
+}
+
 export default function App({ sandbox = false, autoDemo = false }: { sandbox?: boolean; autoDemo?: boolean } = {}) {
   const [me, setMe] = useState<Me | null>(() =>
     sandbox
@@ -200,7 +210,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ error: message, guest }),
-      }).then((r) => r.json());
+      }).then(readBuild);
       if (r.error) throw new Error(r.error);
       storeCustom(r.sim, r.code, r.version);
       setDials((d) => ({ ...defaultParams(r.sim.params), ...pickKnown(d, r.sim.params) }));
@@ -231,7 +241,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ request, memoryOn }),
-    }).then((r) => r.json());
+    }).then(readBuild);
     if (r.error) throw new Error(r.error);
     storeCustom(r.sim, r.code, r.version);
     await newSheet(r.sim.id);

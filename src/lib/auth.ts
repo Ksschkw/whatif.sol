@@ -61,6 +61,8 @@ export class HttpError extends Error {
 
 export function errorResponse(e: unknown) {
   if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
+  // The free AI allowance ran out (sim-gen's AiLimitError): a plain message, and a status the browser can tell apart.
+  if (e instanceof Error && e.name === "AiLimitError") return Response.json({ error: e.message }, { status: 429 });
   console.error(e);
   return Response.json({ error: e instanceof Error ? e.message : "Server error" }, { status: 500 });
 }

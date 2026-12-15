@@ -107,6 +107,20 @@ const SAMPLE_TOKENS = [
   { label: "PYUSD", address: "2b1kV6DkPAnxd5ixfnxCpjxmKwqjjaYmCZfHsFu24GXo" },
 ];
 
+/** What feeds each check's live numbers, in plain words, for the "Data from" strip. */
+const DATA_SOURCES: Record<string, Array<{ name: string; what: string }>> = {
+  solana_preswap: [
+    { name: "CoinGecko on-chain", what: "price, pool depth, top holders" },
+    { name: "Solana RPC", what: "mint and freeze settings" },
+  ],
+  solana_lp: [{ name: "CoinGecko on-chain", what: "pool fees, volume, 30-day price history" }],
+  solana_wallet: [
+    { name: "CoinGecko on-chain", what: "wallet balances and prices" },
+    { name: "Solana RPC", what: "token accounts" },
+  ],
+  solana_rwa: [{ name: "CoinGecko", what: "stock-token prices, USDC exchange rates" }],
+};
+
 const SAMPLE_WALLET = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
 const BASE58_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
@@ -125,6 +139,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [errorNote, setErrorNote] = useState<string | null>(null);
   const [tierLabel, setTierLabel] = useState<string | null>(null);
+  const [liveAt, setLiveAt] = useState<number | null>(null);
   const [badges, setBadges] = useState<Array<{ label: string; tone: "green" | "amber" | "red" | "neutral" }>>([]);
   const [searchHits, setSearchHits] = useState<SearchHit[]>([]);
   const [rwaItems, setRwaItems] = useState<NonNullable<RwaResponse["items"]>>([]);
@@ -153,6 +168,15 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
     }
   };
 
+  /** Push live numbers into the bench and remember when, so the strip can say "live" instead of "sample". */
+  const applyLive = useCallback(
+    (params: Record<string, ParamValue>) => {
+      onApplyLiveParams(params);
+      setLiveAt(Date.now());
+    },
+    [onApplyLiveParams],
+  );
+
   const loadRwaAndFx = useCallback(async () => {
     setBusy(true);
     setErrorNote(null);
@@ -173,7 +197,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
 
       const selectedCurrency = String(dials.currency ?? "EUR");
       if (rates[selectedCurrency]) {
-        onApplyLiveParams({ liveFxUsdPerUnit: rates[selectedCurrency] });
+        applyLive({ liveFxUsdPerUnit: rates[selectedCurrency] });
       }
       const fxNote = rates[selectedCurrency]
         ? `Live CoinGecko FX: 1 ${selectedCurrency} = $${rates[selectedCurrency].toFixed(4)} USDC.`
@@ -186,7 +210,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
     } finally {
       setBusy(false);
     }
-  }, [dials.currency, onApplyLiveParams]);
+  }, [dials.currency, applyLive]);
 
   const runLookup = useCallback(
     async (overrideAddress?: string) => {
@@ -238,7 +262,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
             return;
           }
           const item = resp.assessment;
-          onApplyLiveParams(item.workbenchParams);
+          applyLive(item.workbenchParams);
           setStatusNote(item.plainSummary);
           setTierLabel(item.sourceTier);
           setBadges([
@@ -271,7 +295,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
             return;
           }
           const item = resp.simulation;
-          onApplyLiveParams(item.workbenchParams);
+          applyLive(item.workbenchParams);
           setStatusNote(item.plainSummary);
           setTierLabel(item.sourceTier);
           setBadges([
@@ -288,7 +312,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
             return;
           }
           const item = resp.digest;
-          onApplyLiveParams(item.workbenchParams);
+          applyLive(item.workbenchParams);
           setStatusNote(item.plainEnglishNotes.join(" "));
           setTierLabel(item.sourceTier);
           setBadges([
@@ -302,7 +326,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
         setBusy(false);
       }
     },
-    [addressInput, dials.days, dials.depositUsd, dials.priceMovePct, dials.tradeUsd, loadRwaAndFx, onApplyLiveParams, sim.id],
+    [addressInput, dials.days, dials.depositUsd, dials.priceMovePct, dials.tradeUsd, loadRwaAndFx, applyLive, sim.id],
   );
 
   const copyBlinkUrl = async () => {
@@ -317,6 +341,8 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
       setStatusNote(`Blink URL: ${blinkUrl}`);
     }
   };
+
+  const sources = DATA_SOURCES[sim.id] ?? [{ name: "CoinGecko", what: "market data" }];
 
   const toneStyle = (tone: "green" | "amber" | "red" | "neutral") => {
     if (tone === "green") return "border-green/50 bg-green/10 text-green";
@@ -426,7 +452,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
               <button
                 key={code}
                 onClick={() => {
-                  onApplyLiveParams({ mode: "pay", currency: code, liveFxUsdPerUnit: usdVal });
+                  applyLive({ mode: "pay", currency: code, liveFxUsdPerUnit: usdVal });
                   setStatusNote(`Live CoinGecko rate applied: 1 ${code} = $${usdVal.toFixed(4)} USDC.`);
                 }}
                 className="shrink-0 whitespace-nowrap text-[11.5px] px-2 py-0.5 border border-dashed border-navy/40 rounded hover:border-navy text-navy mono"
@@ -438,7 +464,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
               <button
                 key={rwa.id}
                 onClick={() => {
-                  onApplyLiveParams({
+                  applyLive({
                     mode: "rwa",
                     rwaMovePct: Math.max(-30, Math.min(50, Math.round(rwa.priceChange24hPct))),
                   });
@@ -454,14 +480,6 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
 
         <div className="flex-1 shrink-0 min-w-2" />
 
-        <a
-          href="https://www.coingecko.com/en/api"
-          target="_blank"
-          rel="noreferrer"
-          className="shrink-0 whitespace-nowrap text-[11px] text-ink-3 hover:text-ink underline decoration-dotted"
-        >
-          Powered by CoinGecko API{tierLabel === "public_fallback" ? " (public feed)" : ""}
-        </a>
       </div>
 
       {searchHits.length > 0 && (
@@ -498,6 +516,46 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
 
       {statusNote && <p className="text-[12px] text-ink-2 leading-snug">{statusNote}</p>}
       {errorNote && <p className="text-[12px] text-red leading-snug">{errorNote}</p>}
+
+      <div
+        data-demo="data-from"
+        className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-dashed border-ink/25 pt-1.5 text-[11px] text-ink-3"
+      >
+        <span
+          className={`mono px-1.5 py-0.5 rounded border ${liveAt ? toneStyle("green") : toneStyle("neutral")}`}
+          title={liveAt ? "These numbers were fetched just now." : "These are made-up starting numbers so you can play with the bench."}
+        >
+          {liveAt ? "LIVE" : "SAMPLE"}
+        </span>
+        {liveAt ? (
+          <span>
+            Data from:{" "}
+            {sources.map((src, i) => (
+              <span key={src.name}>
+                {i > 0 ? " · " : ""}
+                <span className="text-ink-2">{src.name}</span> ({src.what})
+              </span>
+            ))}
+            {tierLabel === "public_fallback" ? ", free public feed" : ""}, fetched{" "}
+            {new Date(liveAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}. Dials you move by hand are your own what-if.
+          </span>
+        ) : (
+          <span>
+            Sample numbers.{" "}
+            {sim.id === "solana_rwa"
+              ? "Load live prices above to use real numbers."
+              : "Search a token above to swap in real numbers."}
+          </span>
+        )}
+        <a
+          href="https://www.coingecko.com/en/api"
+          target="_blank"
+          rel="noreferrer"
+          className="ml-auto whitespace-nowrap hover:text-ink underline decoration-dotted"
+        >
+          Data provided by CoinGecko
+        </a>
+      </div>
     </div>
   );
 }

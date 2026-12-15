@@ -84,8 +84,7 @@ export function RecallLine({ data }: { data: { status: string; ms?: number; erro
   return (
     <div className="mb-1">
       <button onClick={() => setOpen(!open)} className="hand text-[13px] text-blue hover:underline decoration-dotted">
-        ⟲ recalled {n} memor{n === 1 ? "y" : "ies"}
-        {data.ms ? ` in ${(data.ms / 1000).toFixed(1)}s` : ""} {n > 0 && (open ? "▴" : "▾")}
+        {n === 0 ? "no saved checks used" : `used ${n} of your saved check${n === 1 ? "" : "s"}`} {n > 0 && (open ? "▴" : "▾")}
       </button>
       {open && n > 0 && (
         <ul className="mt-1 mb-2 pl-3 border-l-2 border-dashed border-blue/40 flex flex-col gap-1">
@@ -200,6 +199,7 @@ export function ToolCard({ part }: { part: ToolPart }) {
           {!done && !err && <span className="hand text-[12px] text-ink-3 pulse">fetching live…</span>}
         </div>
         {summaryText && <p className="text-[12.5px] text-ink-2 leading-snug">{summaryText}</p>}
+        {done && typeof out.error === "string" && <p className="text-[12.5px] text-red leading-snug">{out.error}</p>}
       </div>
     );
   }

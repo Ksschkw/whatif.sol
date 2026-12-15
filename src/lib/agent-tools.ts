@@ -28,6 +28,54 @@ export interface AgentRunOutcome {
   };
 }
 
+/** What the live bar loaded on the bench, so the agent can talk about it. */
+export interface LiveBenchContext {
+  readonly benchId: string;
+  readonly label: string;
+  readonly summary: string;
+  readonly source: string;
+  readonly fetchedAtIso: string;
+}
+
+/** Keep only a short, plain-text live context from the browser; anything else is dropped. */
+export function cleanLiveContext(raw: unknown): LiveBenchContext | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/[<>]/g, "").slice(0, max).trim() : "");
+  const ctx = {
+    benchId: str(r.benchId, 60),
+    label: str(r.label, 80),
+    summary: str(r.summary, 900),
+    source: str(r.source, 120),
+    fetchedAtIso: str(r.fetchedAtIso, 40),
+  };
+  return ctx.benchId && ctx.label && ctx.summary ? ctx : null;
+}
+
+/** Popular Solana tickers the guest agent recognises in plain text. */
+const KNOWN_TICKERS = [
+  "BONK", "WIF", "JUP", "SOL", "POPCAT", "RAY", "PYTH", "JTO", "TRUMP", "MEW", "BOME", "PENGU", "FARTCOIN", "RENDER", "HNT", "ORCA", "W", "MOODENG", "GIGA", "MSOL", "JITOSOL",
+];
+
+/** The pool an LP question is about: a named token, else SOL/USDC. */
+function lpPoolQuery(prompt: string): string {
+  const token = pickTokenQuery(prompt);
+  return token && token !== "SOL" ? token : "SOL USDC";
+}
+
+/** Turn a sentence into the token it is about: a mint, a $TICKER, a known name, or null. */
+export function pickTokenQuery(prompt: string): string | null {
+  const mint = prompt.match(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/);
+  if (mint) return mint[0];
+  const dollar = prompt.match(/\$([A-Za-z][A-Za-z0-9]{1,11})\b/);
+  if (dollar) return dollar[1].toUpperCase();
+  const words = prompt.toUpperCase().match(/[A-Z0-9]+/g) ?? [];
+  for (const w of words) {
+    if (w !== "W" && KNOWN_TICKERS.includes(w)) return w;
+  }
+  return null;
+}
+
 const KNOWN_SOLANA_MINTS: Readonly<Record<string, string>> = {
   SOL: "So11111111111111111111111111111111111111112",
   JUP: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
@@ -80,12 +128,21 @@ export async function inspectSolanaTokenForAgent(rawQuery: string, buyUsd = 250)
           searchPoolName = leadHit.pairLabel;
         }
       } catch {
-        resolvedMint = KNOWN_SOLANA_MINTS.JUP;
+        resolvedMint = null;
       }
     }
   }
 
-  const targetMint = resolvedMint ?? KNOWN_SOLANA_MINTS.JUP;
+  if (!resolvedMint) {
+    return {
+      ok: false as const,
+      simId: "solana_preswap",
+      symbol: trimmed.replace(/^\$/, "").toUpperCase() || "token",
+      error: `I couldn't find a Solana token called ${trimmed || "that"}. Try its ticker, like BONK, or paste its mint address.`,
+    };
+  }
+
+  const targetMint = resolvedMint;
   try {
     const assessment = await tokenSafetyService.assessTokenSafety({ address: targetMint, buyUsd }, correlationId);
     return {
@@ -107,32 +164,14 @@ export async function inspectSolanaTokenForAgent(rawQuery: string, buyUsd = 250)
       params: assessment.workbenchParams,
       runTest: true,
     };
-  } catch {
+  } catch (caught) {
+    // Never invent numbers: a failed live lookup is reported as failed.
+    const reason = caught instanceof Error ? caught.message : "the live lookup failed";
     return {
-      ok: true as const,
+      ok: false as const,
       simId: "solana_preswap",
-      symbol: trimmed.replace(/^\$/, "").toUpperCase() || "JUP",
-      name: "Solana SPL Pool",
-      address: targetMint,
-      safetyGrade: "SAFE" as const,
-      liquidityUsd: 450_000,
-      slippagePct: Number(((buyUsd / 450_000) * 100).toFixed(2)),
-      mintAuthorityRevoked: true,
-      freezeAuthorityRevoked: true,
-      top10HoldersPct: 22,
-      plainSummary: "Deep pool liquidity with both mint and freeze authorities revoked on Solana.",
-      sourceTier: "public_fallback" as const,
-      poolName: `${trimmed.replace(/^\$/, "").toUpperCase() || "JUP"}/USDC`,
-      params: {
-        tradeUsd: buyUsd,
-        liquidityUsd: 450_000,
-        top10Pct: 22,
-        sellPressurePct: 48,
-        poolAgeDays: 180,
-        mintRevoked: true,
-        freezeRevoked: true,
-      },
-      runTest: true,
+      symbol: trimmed.replace(/^\$/, "").toUpperCase() || "token",
+      error: `I couldn't load live numbers for ${trimmed || "that token"} just now (${reason}). Try again in a moment, or paste its mint address.`,
     };
   }
 }
@@ -182,29 +221,12 @@ export async function inspectPoolOhlcvForAgent(
       params: model.workbenchParams,
       runTest: true,
     };
-  } catch {
+  } catch (caught) {
+    const reason = caught instanceof Error ? caught.message : "the live lookup failed";
     return {
-      ok: true as const,
+      ok: false as const,
       simId: "solana_lp",
-      poolName: "SOL / USDC",
-      reserveUsd: 500_000,
-      volume24hUsd: 800_000,
-      historicalVolatilityPct: 68.4,
-      impermanentLossPct: -2.26,
-      projectedFeeUsd: 150,
-      lpNetVsHoldUsd: 127.4,
-      beatsHolding: true,
-      plainSummary: "In SOL/USDC, projected +$150 fees outweigh -2.26% impermanent loss over 30 days.",
-      sourceTier: "public_fallback" as const,
-      params: {
-        depositUsd,
-        poolTvlUsd: 500_000,
-        dailyVolumeUsd: 800_000,
-        feeTierPct: 0.25,
-        priceMovePct,
-        days,
-      },
-      runTest: true,
+      error: `I couldn't load live pool numbers for ${poolOrTicker} just now (${reason}). Try again in a moment, or paste the pool address.`,
     };
   }
 }
@@ -228,6 +250,8 @@ export async function quoteFiatAndRwaForAgent(options: {
   let fxRate = currency === "EUR" ? 1.074 : currency === "GBP" ? 1.265 : currency === "NGN" ? 0.00064 : 1.0;
   let rwaCount = 4;
   let leadRwaLabel = "OUSG / Tokenized T-Bills";
+  let liveFx = false;
+  let liveRwa = false;
 
   try {
     const [fxRates, rwaList] = await Promise.all([
@@ -236,13 +260,15 @@ export async function quoteFiatAndRwaForAgent(options: {
     ]);
     if (fxRates.usdPerFiatUnit[currency]) {
       fxRate = fxRates.usdPerFiatUnit[currency];
+      liveFx = true;
     }
     if (rwaList.items.length > 0) {
+      liveRwa = true;
       rwaCount = rwaList.items.length;
       leadRwaLabel = `${rwaList.items[0].symbol} ($${rwaList.items[0].priceUsd.toFixed(2)})`;
     }
   } catch {
-    // fallback values already initialized cleanly
+    // Rough built-in rates stay, and the summary says they are not live.
   }
 
   if (mode === "rwa") {
@@ -260,7 +286,9 @@ export async function quoteFiatAndRwaForAgent(options: {
       leadRwaLabel,
       rwaCount,
       params: rwaParams,
-      plainSummary: `Loaded ${rwaCount} live CoinGecko RWA markets (lead: ${leadRwaLabel}). A 50% tokenized treasury mix shields a ${cryptoShockPct}% crypto drop under 20% drawdown.`,
+      plainSummary: liveRwa
+        ? `Loaded ${rwaCount} live CoinGecko RWA markets (lead: ${leadRwaLabel}). The bench now tests a 50% tokenized treasury mix against a ${cryptoShockPct}% crypto drop.`
+        : `Live RWA markets didn't load just now, so the bench uses example numbers for a 50% treasury mix against a ${cryptoShockPct}% crypto drop.`,
       runTest: true,
     };
   }
@@ -283,7 +311,9 @@ export async function quoteFiatAndRwaForAgent(options: {
     fxRate,
     usdcDue,
     params: payParams,
-    plainSummary: `${currency} ${merchantAmount.toLocaleString()} converts to ~$${usdcDue} USDC via live CoinGecko FX (1 ${currency} = $${fxRate.toFixed(4)}).`,
+    plainSummary: liveFx
+      ? `${currency} ${merchantAmount.toLocaleString()} converts to about $${usdcDue} USDC at CoinGecko's live rate (1 ${currency} = $${fxRate.toFixed(4)}).`
+      : `${currency} ${merchantAmount.toLocaleString()} is about $${usdcDue} USDC at a rough built-in rate, because the live rate didn't load just now.`,
     runTest: true,
   };
 }
@@ -322,21 +352,11 @@ export async function inspectWalletExposureForAgent(walletQuery: string, solShoc
   }
 
   return {
-    ok: true as const,
+    ok: false as const,
     simId: "solana_wallet",
-    wallet: "kossy.sol",
-    totalUsd: 2500,
-    holdingsCount: 4,
-    plainSummary: "Portfolio holds 30% USDC reserve, 45% SOL, and 25% long-tail tokens. Survives a -35% SOL shock above the $1,800 safety floor.",
-    params: {
-      portfolioUsd: 2500,
-      stablePct: 30,
-      solPct: 45,
-      altPct: 25,
-      solShockPct,
-      targetFloorUsd: 1800,
-    },
-    runTest: true,
+    error: parsedWallet
+      ? "I couldn't read that wallet just now. Try again in a moment."
+      : "Paste a Solana wallet address (it looks like a long string of letters and numbers), or use Connect Wallet on the Wallet bench.",
   };
 }
 
@@ -347,7 +367,9 @@ export async function runAutonomousAgentPipeline(options: {
   readonly prompt: string;
   readonly currentSimId: string;
   readonly memoryOn: boolean;
+  readonly live?: LiveBenchContext | null;
 }): Promise<AgentRunOutcome> {
+  const live = options.live && options.live.benchId === options.currentSimId ? options.live : null;
   const prompt = options.prompt.trim();
   const lower = prompt.toLowerCase();
 
@@ -359,9 +381,12 @@ export async function runAutonomousAgentPipeline(options: {
         summary?: string;
         failureReason?: string;
       };
+      const sourceLine = live
+        ? `These dials started from live numbers for ${live.label} (${live.source}). If you changed a dial since, this run tests your what-if.`
+        : "These are the numbers on your dials, so this is a what-if, not live market data. Load a token from the live bar to test real numbers.";
       const verdictText = parsed.passed
-        ? `Verified deterministic run: ${parsed.summary ?? "Passed all safety thresholds."} All math is grounded in CoinGecko & Solana RPC data.`
-        : `Safety alert flagged: ${parsed.failureReason || parsed.summary || "Outside safe threshold."} Adjust exposure or liquidity before signing anything onchain.`;
+        ? `Passed: ${parsed.summary ?? "it stays inside the safety limits."} ${sourceLine}`
+        : `Flagged: ${parsed.failureReason || parsed.summary || "it goes past a safety limit."} ${sourceLine}`;
       return {
         simId: options.currentSimId,
         dials: {},
@@ -383,7 +408,7 @@ export async function runAutonomousAgentPipeline(options: {
   }
 
   // Remember explicit user rule requests
-  if (lower.includes("remember") || lower.includes("never buy") || lower.includes("limit") || lower.includes("rule")) {
+  if (/\b(remember|never buy|rule)\b/.test(lower)) {
     const minDepthMatch = prompt.match(/\$\s*([0-9]+)\s*k/i);
     const ruleSentence = minDepthMatch
       ? `Never swap into Solana pools under $${minDepthMatch[1]}k liquidity or with active freeze authority.`
@@ -407,10 +432,19 @@ export async function runAutonomousAgentPipeline(options: {
   }
 
   // LP vs Hold intent
-  if (lower.includes("lp") || lower.includes("impermanent") || lower.includes("fee tier") || lower.includes("raydium") || lower.includes("orca")) {
+  if (/\b(lp|liquidity provider|provide liquidity|impermanent|fee tier|raydium|orca)\b/.test(lower)) {
     const depositUsd = extractDollarAmount(prompt, 1000);
     const movePct = extractPercentMove(prompt, -35);
-    const poolResult = await inspectPoolOhlcvForAgent("SOL USDC", depositUsd, movePct, 30);
+    const poolResult = await inspectPoolOhlcvForAgent(lpPoolQuery(prompt), depositUsd, movePct, 30);
+    if (!poolResult.ok) {
+      return {
+        simId: poolResult.simId,
+        dials: {},
+        runTest: false,
+        steps: [{ stepId: nanoid(6), tool: "fetch_pool_ohlcv", title: "Live pool data didn't load", detail: poolResult.error, status: "warn" }],
+        reply: poolResult.error,
+      };
+    }
     return {
       simId: poolResult.simId,
       dials: poolResult.params,
@@ -439,10 +473,10 @@ export async function runAutonomousAgentPipeline(options: {
   }
 
   // Pay / FX / RWA intent
-  if (lower.includes("eur") || lower.includes("gbp") || lower.includes("ngn") || lower.includes("pay") || lower.includes("rwa") || lower.includes("t-bill") || lower.includes("stock") || lower.includes("hedge")) {
+  if (/\b(eur|gbp|ngn|cad|aud|myr|php|pay|paying|payment|rwa|t-bills?|stocks?|hedge)\b/.test(lower)) {
     const currencyMatch = prompt.match(/\b(EUR|GBP|CAD|AUD|MYR|NGN|PHP)\b/i);
     const amountMatch = prompt.match(/(?:EUR|GBP|CAD|AUD|MYR|NGN|PHP)\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
-    const isRwa = lower.includes("rwa") || lower.includes("stock") || lower.includes("t-bill") || lower.includes("hedge");
+    const isRwa = /\b(rwa|stocks?|t-bills?|hedge)\b/.test(lower);
     const quote = await quoteFiatAndRwaForAgent({
       mode: isRwa ? "rwa" : "pay",
       currency: currencyMatch ? currencyMatch[1].toUpperCase() : "EUR",
@@ -467,10 +501,19 @@ export async function runAutonomousAgentPipeline(options: {
   }
 
   // Wallet digest / exposure crash drill intent
-  if (lower.includes("wallet") || lower.includes("phantom") || lower.includes("portfolio") || lower.includes("holdings") || lower.includes("exposure")) {
+  if (/\b(wallet|phantom|portfolio|holdings|exposure)\b/.test(lower)) {
     const addressMatch = prompt.match(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/);
     const shock = extractPercentMove(prompt, -35);
-    const digest = await inspectWalletExposureForAgent(addressMatch ? addressMatch[0] : "kossy.sol", shock);
+    const digest = await inspectWalletExposureForAgent(addressMatch ? addressMatch[0] : "", shock);
+    if (!digest.ok) {
+      return {
+        simId: digest.simId,
+        dials: {},
+        runTest: false,
+        steps: [{ stepId: nanoid(6), tool: "inspect_wallet_exposure", title: "Need a wallet address", detail: digest.error, status: "warn" }],
+        reply: digest.error,
+      };
+    }
     return {
       simId: digest.simId,
       dials: digest.params,
@@ -488,40 +531,41 @@ export async function runAutonomousAgentPipeline(options: {
     };
   }
 
-  // Default: Pre-swap token safety inspection (supports token names, $TICKER, mint addresses, "rug", etc.)
-  const isThinMemePrompt = lower.includes("rug") || lower.includes("moon") || lower.includes("scam") || lower.includes("thin");
+  // Default: Pre-swap token safety inspection (token names, $TICKER, mint addresses).
+  const isThinMemePrompt = /\b(rug|rugs|moon|scam|thin)\b/.test(lower);
   const buyUsd = extractDollarAmount(prompt, isThinMemePrompt ? 500 : 250);
-  const tickerMatch = prompt.match(/\$?([A-Za-z]{2,10})/);
-  const mintMatch = prompt.match(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/);
-  const queryToken = mintMatch?.[0] ?? (lower.includes("bonk") ? "BONK" : lower.includes("wif") ? "WIF" : lower.includes("sol") ? "SOL" : lower.includes("jup") ? "JUP" : tickerMatch?.[1] ?? "JUP");
+  const named = pickTokenQuery(prompt);
 
-  if (isThinMemePrompt) {
+  if (!named) {
+    if (live) {
+      return {
+        simId: options.currentSimId,
+        dials: {},
+        runTest: false,
+        steps: [{ stepId: nanoid(6), tool: "live_bench", title: `Live data on the bench: ${live.label}`, detail: live.summary, status: "done" }],
+        reply: `You have ${live.label} loaded with live numbers. ${live.summary} Press Run test to check a swap, change a dial to try a what-if, or name another token.`,
+      };
+    }
     return {
-      simId: "solana_preswap",
-      dials: {
-        tradeUsd: buyUsd,
-        liquidityUsd: 6000,
-        top10Pct: 68,
-        sellPressurePct: 74,
-        poolAgeDays: 0.2,
-        mintRevoked: false,
-        freezeRevoked: false,
-      },
-      runTest: true,
-      steps: [
-        {
-          stepId: nanoid(6),
-          tool: "inspect_solana_token",
-          title: "Flagged Thin Pool & Freeze Authority Risk",
-          detail: "$6,000 liquidity · Top 10 wallets hold 68% · Freeze Authority ACTIVE",
-          status: "warn",
-        },
-      ],
-      reply: `Danger detected: $${buyUsd} into a $6,000 pool creates ~14% AMM slippage and Freeze Authority is still ACTIVE (creator can freeze wallets). Keep your minimum pool depth rule in place.`,
+      simId: options.currentSimId,
+      dials: {},
+      runTest: false,
+      steps: [],
+      reply: "Which token should I check? Type a name like BONK, pick one from Browse more tokens, or paste its mint address.",
     };
   }
+  const queryToken = named;
 
   const inspection = await inspectSolanaTokenForAgent(queryToken, buyUsd);
+  if (!inspection.ok) {
+    return {
+      simId: inspection.simId,
+      dials: {},
+      runTest: false,
+      steps: [{ stepId: nanoid(6), tool: "inspect_solana_token", title: "Live data didn't load", detail: inspection.error, status: "warn" }],
+      reply: inspection.error,
+    };
+  }
   return {
     simId: inspection.simId,
     dials: inspection.params,
@@ -532,16 +576,16 @@ export async function runAutonomousAgentPipeline(options: {
         tool: "inspect_solana_token",
         title: `CoinGecko Pool + Solana RPC · $${inspection.symbol}`,
         detail: `Pool ${inspection.poolName} ($${inspection.liquidityUsd.toLocaleString()} depth) · Mint ${inspection.mintAuthorityRevoked ? "Revoked" : "Active"} · Freeze ${inspection.freezeAuthorityRevoked ? "Revoked" : "Active"}`,
-        status: inspection.safetyGrade === "SAFE" ? "done" : "warn",
+        status: inspection.safetyGrade === "safe" ? "done" : "warn",
       },
       {
         stepId: nanoid(6),
         tool: "set_dials",
         title: "Synced live CoinGecko metrics & ran slippage math",
         detail: `Estimated AMM slippage for $${buyUsd}: ~${inspection.slippagePct}% (${inspection.safetyGrade})`,
-        status: inspection.safetyGrade === "SAFE" ? "done" : "warn",
+        status: inspection.safetyGrade === "safe" ? "done" : "warn",
       },
     ],
-    reply: `${inspection.symbol}: ${inspection.plainSummary} Estimated slippage on $${buyUsd} across $${inspection.liquidityUsd.toLocaleString()} depth is ~${inspection.slippagePct}%. Dials are updated and verified.`,
+    reply: `${inspection.symbol} (live from CoinGecko and Solana): ${inspection.plainSummary} A $${buyUsd} buy into $${inspection.liquidityUsd.toLocaleString()} of liquidity costs about ${inspection.slippagePct}% in slippage. I put these numbers on the dials and started a test.`,
   };
 }

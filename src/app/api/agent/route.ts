@@ -5,7 +5,7 @@
 
 import { nanoid } from "nanoid";
 import { getAppContainer } from "@/core/container";
-import { runAutonomousAgentPipeline } from "@/lib/agent-tools";
+import { cleanLiveContext, runAutonomousAgentPipeline } from "@/lib/agent-tools";
 
 export const maxDuration = 60;
 
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
       prompt?: string;
       simId?: string;
       memoryOn?: boolean;
+      live?: unknown;
     };
     const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0, 1200) : "";
     if (!prompt) {
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
       prompt,
       currentSimId: typeof body.simId === "string" && body.simId ? body.simId : "solana_preswap",
       memoryOn: body.memoryOn !== false,
+      live: cleanLiveContext(body.live),
     });
 
     return Response.json(outcome);

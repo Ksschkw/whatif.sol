@@ -4,9 +4,10 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useEffect, useRef, useState } from "react";
 import type { ParamValue } from "@/lib/sims";
+import type { LiveContext } from "./SolanaLiveBar";
 import { AgentTraceCard, BootstrapCard, Markdown, RecallLine, TestCard, ToolCard } from "./MessageParts";
 
-export type ChatBody = { simId: string; dials: Record<string, ParamValue>; memoryOn: boolean };
+export type ChatBody = { simId: string; dials: Record<string, ParamValue>; memoryOn: boolean; live?: LiveContext | null };
 export type ChatApi = { send: (text: string, body: ChatBody) => void; busy: () => boolean };
 
 type Props = {
@@ -15,6 +16,8 @@ type Props = {
   simId: string;
   dials: Record<string, ParamValue>;
   memoryOn: boolean;
+  /** live numbers loaded on the bench from the live bar, if any */
+  live?: LiveContext | null;
   username: string;
   sandbox?: boolean;
   suggestions: string[];
@@ -30,7 +33,13 @@ type Props = {
 
 export default function ChatPanel(props: Props) {
   const [transport] = useState(() => new DefaultChatTransport({ api: "/api/chat" }));
-  const bodyNow = () => ({ simId: props.simId, dials: props.dials, memoryOn: props.memoryOn });
+  const liveRef = useRef<LiveContext | null>(props.live ?? null);
+  useEffect(() => {
+    liveRef.current = props.live ?? null;
+  }, [props.live]);
+  const bodyNow = (): ChatBody => ({ simId: props.simId, dials: props.dials, memoryOn: props.memoryOn, live: liveRef.current });
+  /** Every message carries the live context of the bench it is about. */
+  const withLive = (b: ChatBody): ChatBody => ({ ...b, live: b.live ?? (liveRef.current?.benchId === b.simId ? liveRef.current : null) });
 
   const { messages, sendMessage, status, error, stop } = useChat({
     id: props.threadId,
@@ -108,7 +117,12 @@ export default function ChatPanel(props: Props) {
       const res = await fetch("/api/agent", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: t, simId: targetSim, memoryOn: bodyOverride?.memoryOn ?? props.memoryOn }),
+        body: JSON.stringify({
+          prompt: t,
+          simId: targetSim,
+          memoryOn: bodyOverride?.memoryOn ?? props.memoryOn,
+          live: liveRef.current?.benchId === targetSim ? liveRef.current : null,
+        }),
       });
       const outcome = (await res.json()) as {
         simId?: string;
@@ -172,7 +186,7 @@ export default function ChatPanel(props: Props) {
       void runLiveAgentTurn(t, bodyOverride);
       return;
     }
-    sendMessage({ text: t }, { body: bodyOverride ?? bodyNow() });
+    sendMessage({ text: t }, { body: bodyOverride ? withLive(bodyOverride) : bodyNow() });
     setInput("");
   }
 
@@ -180,7 +194,7 @@ export default function ChatPanel(props: Props) {
     props.registerApi({
       send: (text, body) => {
         if (props.sandbox) void runLiveAgentTurn(text, body);
-        else sendMessage({ text }, { body });
+        else sendMessage({ text }, { body: withLive(body) });
       },
       busy: () => busyRef.current,
     });
@@ -193,7 +207,12 @@ export default function ChatPanel(props: Props) {
 
   return (
     <section className="flex flex-col flex-1 min-h-0">
-      <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4">
+      <div ref={scroller} className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-4 bg-sheet/85">
+        {props.threadId.startsWith("demo-") && (
+          <div className="ink-box-soft bg-note/70 px-3 py-2 text-[13px] text-ink-2" data-demo="example-banner">
+            <span className="hand text-[14px] text-navy">Example conversation.</span> The numbers in it are made-up samples, not live data. Ask about any token (or pick one from Browse more tokens) to get real numbers.
+          </div>
+        )}
         {shownMessages.map((m) => (
           <Message key={m.id} m={m} username={props.username} />
         ))}

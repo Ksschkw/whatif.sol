@@ -19,6 +19,15 @@ declare global {
   }
 }
 
+/** What the AI is told about the live numbers on the bench, so it talks about the real token. */
+export interface LiveContext {
+  benchId: string;
+  label: string;
+  summary: string;
+  source: string;
+  fetchedAtIso: string;
+}
+
 interface SearchHit {
   tokenAddress: string;
   poolAddress: string;
@@ -28,6 +37,7 @@ interface SearchHit {
   dexName: string;
   priceUsd: number;
   reserveUsd: number;
+  volume24hUsd?: number;
 }
 
 interface TokenCheckResponse {
@@ -72,6 +82,7 @@ interface WalletDigestResponse {
     walletAddress: string;
     totalValueUsd: number;
     holdingsCount: number;
+    topHoldings?: Array<{ mintAddress: string; symbol: string; name: string; valueUsd: number | null; isStablecoin: boolean }>;
     plainEnglishNotes: string[];
     sourceTier: string;
     workbenchParams: Record<string, ParamValue>;
@@ -129,9 +140,14 @@ type Props = {
   sim: SimDef;
   dials: Record<string, ParamValue>;
   onApplyLiveParams: (params: Record<string, ParamValue>) => void;
+  onLiveContext?: (ctx: LiveContext | null) => void;
 };
 
-export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) {
+const money = (n: number) =>
+  n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `$${Math.round(n / 1000)}k` : `$${Math.round(n)}`;
+const priceText = (n: number) => (n <= 0 ? "-" : n < 0.0001 ? `$${n.toExponential(2)}` : n < 0.01 ? `$${n.toFixed(5)}` : `$${n.toFixed(3)}`);
+
+export default function SolanaLiveBar({ sim, dials, onApplyLiveParams, onLiveContext }: Props) {
   const [addressInput, setAddressInput] = useState(
     sim.id === "solana_wallet" ? "" : SAMPLE_TOKENS[1].address,
   );
@@ -146,6 +162,37 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
   const [rwaItems, setRwaItems] = useState<NonNullable<RwaResponse["items"]>>([]);
   const [fiatRates, setFiatRates] = useState<Record<string, number>>({});
   const [copiedBlink, setCopiedBlink] = useState(false);
+  const [browseOpen, setBrowseOpen] = useState(false);
+  const [browseKind, setBrowseKind] = useState<"trending" | "top">("trending");
+  const [browseHits, setBrowseHits] = useState<SearchHit[]>([]);
+  const [browseBusy, setBrowseBusy] = useState(false);
+  const [browseFilter, setBrowseFilter] = useState("");
+  const [loaded, setLoaded] = useState<{ address: string; title: string; detail: string; tone: "green" | "amber" | "red" | "neutral" } | null>(null);
+  const isPicked = (addr?: string | null) => Boolean(addr && loaded && loaded.address === addr);
+  const pickedRing = "ring-2 ring-blue ring-offset-1 ring-offset-[var(--sheet)] font-semibold";
+  const [heldTokens, setHeldTokens] = useState<NonNullable<NonNullable<WalletDigestResponse["digest"]>["topHoldings"]>>([]);
+
+  const loadBrowse = async (kind: "trending" | "top") => {
+    setBrowseKind(kind);
+    setBrowseBusy(true);
+    setErrorNote(null);
+    try {
+      const resp = (await fetch(`/api/solana/token-browse?list=${kind}`).then((res) => res.json())) as {
+        hits?: SearchHit[];
+        error?: string;
+        nextStep?: string;
+      };
+      if (resp.error) {
+        setErrorNote(`${resp.error} ${resp.nextStep ?? ""}`.trim());
+        return;
+      }
+      setBrowseHits(resp.hits ?? []);
+    } catch {
+      setErrorNote("Could not load the token list from CoinGecko. Check your connection and retry.");
+    } finally {
+      setBrowseBusy(false);
+    }
+  };
 
   const connectWallet = async () => {
     setErrorNote(null);
@@ -162,10 +209,30 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
         if (sim.id === "solana_wallet") {
           setAddressInput(connectedKey);
           void runLookup(connectedKey);
+        } else if (sim.id === "solana_preswap") {
+          void loadHeldTokens(connectedKey);
         }
       }
     } catch {
       setErrorNote("Wallet connection was cancelled. You can reconnect anytime or paste an address manually.");
+    }
+  };
+
+  /** After connecting on the swap check, list the tokens the wallet holds so each can be tested in one click. */
+  const loadHeldTokens = async (wallet: string) => {
+    try {
+      const resp = (await fetch(`/api/solana/wallet-digest?wallet=${encodeURIComponent(wallet)}`).then((res) =>
+        res.json(),
+      )) as WalletDigestResponse;
+      const held = (resp.digest?.topHoldings ?? []).filter((h) => !h.isStablecoin && h.mintAddress);
+      setHeldTokens(held);
+      setStatusNote(
+        held.length
+          ? `Your wallet holds ${held.length} token(s) you could swap. Pick one below to test selling or buying it.`
+          : "Connected. No swappable tokens found in this wallet, so try any token above.",
+      );
+    } catch {
+      setErrorNote("Connected, but could not read the wallet's tokens. You can still test any token above.");
     }
   };
 
@@ -206,15 +273,27 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
       setStatusNote(
         `${fxNote} Loaded ${list.length} live Real World Assets from CoinGecko.`.trim(),
       );
+      onLiveContext?.({
+        benchId: sim.id,
+        label: "live FX rates and tokenized stocks",
+        summary: `${fxNote} Rates per 1 unit in USDC: ${Object.entries(rates)
+          .map(([code, v]) => `${code} ${v.toFixed(4)}`)
+          .join(", ")}. Tokenized stocks: ${list
+          .slice(0, 6)
+          .map((r) => `${r.symbol} $${r.priceUsd.toFixed(2)} (${r.priceChange24hPct.toFixed(1)}% 24h)`)
+          .join(", ")}.`,
+        source: "CoinGecko API",
+        fetchedAtIso: new Date().toISOString(),
+      });
     } catch {
       setErrorNote("Could not reach the live CoinGecko FX and RWA feed. Check your connection and retry.");
     } finally {
       setBusy(false);
     }
-  }, [dials.currency, applyLive]);
+  }, [dials.currency, applyLive, onLiveContext, sim.id]);
 
   const runLookup = useCallback(
-    async (overrideAddress?: string) => {
+    async (overrideAddress?: string, buyOverrideUsd?: number) => {
       const target = (overrideAddress ?? addressInput).trim();
       if (sim.id === "solana_rwa") {
         await loadRwaAndFx();
@@ -254,7 +333,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
         }
 
         if (sim.id === "solana_preswap") {
-          const buyUsd = Number(dials.tradeUsd ?? 250);
+          const buyUsd = Math.min(50_000, Math.max(10, Math.round(Number(buyOverrideUsd ?? dials.tradeUsd ?? 250))));
           const resp = (await fetch(
             `/api/solana/token-check?address=${encodeURIComponent(target)}&buyUsd=${encodeURIComponent(String(buyUsd))}`,
           ).then((res) => res.json())) as TokenCheckResponse;
@@ -264,6 +343,19 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
           }
           const item = resp.assessment;
           applyLive(item.workbenchParams);
+          onLiveContext?.({
+            benchId: sim.id,
+            label: `${item.symbol} (${item.name}), mint ${item.address}`,
+            summary: `Grade ${item.safetyGrade}. ${item.plainSummary} Price ${priceText(item.priceUsd)}. Deepest pool used for the dials: $${Math.round(Number(item.workbenchParams.liquidityUsd ?? 0)).toLocaleString()}; all pools together: $${Math.round(item.totalReserveUsd).toLocaleString()}. Slippage on $${Number(item.workbenchParams.tradeUsd ?? 0)}: ${item.estimatedSlippagePct}%. Mint ${item.mintAuthorityRevoked === true ? "revoked" : item.mintAuthorityRevoked === false ? "active" : "unknown"}, freeze ${item.freezeAuthorityRevoked === true ? "revoked" : item.freezeAuthorityRevoked === false ? "active" : "unknown"}, top 10 holders ${item.top10HoldersPct ?? "unknown"}%.${item.priceMotion ? ` Price ${item.priceMotion.plainLabel}.` : ""}`,
+            source: item.sourceTier === "public_fallback" ? "GeckoTerminal by CoinGecko + Solana RPC" : "CoinGecko API + Solana RPC",
+            fetchedAtIso: new Date().toISOString(),
+          });
+          setLoaded({
+            address: item.address,
+            title: item.symbol,
+            detail: item.name,
+            tone: item.safetyGrade === "safe" ? "green" : item.safetyGrade === "caution" ? "amber" : "red",
+          });
           setStatusNote(item.plainSummary);
           setTierLabel(item.sourceTier);
           setBadges([
@@ -311,6 +403,14 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
           }
           const item = resp.simulation;
           applyLive(item.workbenchParams);
+          onLiveContext?.({
+            benchId: sim.id,
+            label: `pool ${item.poolName} (${item.poolAddress})`,
+            summary: `${item.plainSummary} Pool size $${Math.round(item.reserveUsd).toLocaleString()}, 24h volume $${Math.round(item.volume24hUsd).toLocaleString()}, fee APR about ${item.estimatedDailyFeeAprPct}%, 30-day swings ${item.historicalVolatilityPct}%.`,
+            source: item.sourceTier === "public_fallback" ? "GeckoTerminal by CoinGecko" : "CoinGecko API",
+            fetchedAtIso: new Date().toISOString(),
+          });
+          setLoaded({ address: item.poolAddress, title: item.poolName, detail: "liquidity pool", tone: "neutral" });
           setStatusNote(item.plainSummary);
           setTierLabel(item.sourceTier);
           setBadges([
@@ -328,6 +428,19 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
           }
           const item = resp.digest;
           applyLive(item.workbenchParams);
+          onLiveContext?.({
+            benchId: sim.id,
+            label: `wallet ${item.walletAddress}`,
+            summary: `${item.plainEnglishNotes.join(" ")} Total $${Math.round(item.totalValueUsd).toLocaleString()} across ${item.holdingsCount} token(s).`,
+            source: item.sourceTier === "public_fallback" ? "GeckoTerminal by CoinGecko + Solana RPC" : "CoinGecko API + Solana RPC",
+            fetchedAtIso: new Date().toISOString(),
+          });
+          setLoaded({
+            address: item.walletAddress,
+            title: `${item.walletAddress.slice(0, 4)}…${item.walletAddress.slice(-4)}`,
+            detail: `wallet with ${item.holdingsCount} token(s)`,
+            tone: "neutral",
+          });
           setStatusNote(item.plainEnglishNotes.join(" "));
           setTierLabel(item.sourceTier);
           setBadges([
@@ -341,7 +454,7 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
         setBusy(false);
       }
     },
-    [addressInput, dials.days, dials.depositUsd, dials.priceMovePct, dials.tradeUsd, loadRwaAndFx, applyLive, sim.id],
+    [addressInput, dials.days, dials.depositUsd, dials.priceMovePct, dials.tradeUsd, loadRwaAndFx, applyLive, sim.id, onLiveContext],
   );
 
   const copyBlinkUrl = async () => {
@@ -435,6 +548,33 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
         )}
       </div>
 
+      {loaded && (
+        <div
+          data-demo="now-testing"
+          className={`flex items-center gap-2 px-2 py-1.5 rounded border-[1.5px] ${toneStyle(loaded.tone)}`}
+          aria-live="polite"
+        >
+          <span className="shrink-0 w-7 h-7 rounded-full border-[1.5px] border-current bg-sheet flex items-center justify-center mono text-[11px] font-bold" aria-hidden>
+            {loaded.title.replace(/[^A-Za-z0-9]/g, "").slice(0, 3).toUpperCase() || "?"}
+          </span>
+          <span className="min-w-0 leading-tight">
+            <span className="block text-[10.5px] uppercase tracking-wide opacity-80">Now testing{busy ? " (loading new numbers…)" : ""}</span>
+            <span className="block truncate">
+              <span className="mono font-bold text-[14px]">{loaded.title}</span> <span className="text-[12px]">{loaded.detail}</span>
+            </span>
+          </span>
+          <span className="ml-auto mono text-[10.5px] px-1.5 py-0.5 rounded border border-green/60 bg-green/10 text-green">LIVE</span>
+        </div>
+      )}
+      {sim.id !== "solana_rwa" && (
+        <p data-demo="wallet-explainer" className="text-[11.5px] text-ink-3 leading-snug -mt-0.5">
+          <Icon name="lock" className="text-navy inline mr-1" />
+          {sim.id === "solana_wallet"
+            ? "Connect Wallet only reads your address and token balances, so the crash test uses what you really hold. It never asks you to sign or send anything."
+            : "Connect Wallet only reads your address and tokens, so you can test swaps of what you actually hold. It never asks you to sign or send anything."}
+        </p>
+      )}
+
       <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap pb-0.5">
         {sim.id === "solana_wallet" ? (
           <button
@@ -456,8 +596,10 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
                 setAddressInput(sample.address);
                 void runLookup(sample.address);
               }}
-              className="shrink-0 whitespace-nowrap text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2 mono"
+              aria-pressed={isPicked(sample.address)}
+              className={`shrink-0 whitespace-nowrap text-[11.5px] px-2 py-0.5 border border-dashed border-ink/35 rounded hover:border-ink text-ink-2 mono ${isPicked(sample.address) ? `${pickedRing} border-solid border-blue text-blue bg-note` : ""}`}
             >
+              {isPicked(sample.address) ? "✓ " : ""}
               {sample.label}
             </button>
           ))
@@ -493,9 +635,106 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
           </>
         )}
 
+        {(sim.id === "solana_preswap" || sim.id === "solana_lp") && (
+          <button
+            data-demo="browse-tokens-btn"
+            onClick={() => {
+              const next = !browseOpen;
+              setBrowseOpen(next);
+              if (next && browseHits.length === 0) void loadBrowse(browseKind);
+            }}
+            className={`shrink-0 whitespace-nowrap text-[11.5px] px-2 py-0.5 border rounded flex items-center gap-1 ${
+              browseOpen ? "border-navy bg-note text-navy" : "border-navy/50 border-dashed text-navy hover:border-navy"
+            }`}
+          >
+            <Icon name="magnifying-glass" />
+            {browseOpen ? "Hide token list" : "Browse more tokens"}
+          </button>
+        )}
+
         <div className="flex-1 shrink-0 min-w-2" />
 
       </div>
+
+      {heldTokens.length > 0 && sim.id === "solana_preswap" && (
+        <div data-demo="held-tokens" className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11.5px] text-ink-3">In your wallet:</span>
+          {heldTokens.slice(0, 8).map((h) => (
+            <button
+              key={h.mintAddress}
+              onClick={() => {
+                setAddressInput(h.mintAddress);
+                void runLookup(h.mintAddress, h.valueUsd ?? undefined);
+              }}
+              title={`Test swapping your ${h.symbol} (about ${money(h.valueUsd ?? 0)})`}
+              aria-pressed={isPicked(h.mintAddress)}
+              className={`text-[11.5px] px-2 py-0.5 border border-green/50 bg-green/10 rounded mono hover:border-green ${isPicked(h.mintAddress) ? pickedRing : ""}`}
+            >
+              {isPicked(h.mintAddress) ? "✓ " : ""}
+              {h.symbol} {h.valueUsd ? money(h.valueUsd) : ""}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {browseOpen && (
+        <div data-demo="token-browser" className="border border-ink/25 rounded bg-paper/80 p-2 flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(["trending", "top"] as const).map((k) => (
+              <button
+                key={k}
+                onClick={() => void loadBrowse(k)}
+                className={`text-[11.5px] px-2 py-0.5 rounded border ${browseKind === k ? "border-navy bg-note text-navy" : "border-ink/30 text-ink-2 hover:border-ink"}`}
+              >
+                {k === "trending" ? "Trending now" : "Most traded today"}
+              </button>
+            ))}
+            <input
+              value={browseFilter}
+              onChange={(e) => setBrowseFilter(e.target.value)}
+              placeholder="Filter by name..."
+              aria-label="Filter the token list"
+              className="flex-1 min-w-[120px] mono text-[11.5px] bg-paper border border-ink/30 focus:border-ink rounded-[3px] px-2 py-0.5 outline-none"
+            />
+            <span className="text-[11px] text-ink-3">{browseBusy ? "loading..." : "Live from CoinGecko. Click one to check it."}</span>
+          </div>
+          <div className="max-h-[168px] overflow-y-auto flex flex-col">
+            {browseHits
+              .filter((h) => {
+                const q = browseFilter.trim().toLowerCase();
+                return !q || h.symbol.toLowerCase().includes(q) || h.name.toLowerCase().includes(q);
+              })
+              .map((hit) => {
+                const targetAddr = sim.id === "solana_lp" && hit.poolAddress ? hit.poolAddress : hit.tokenAddress;
+                return (
+                  <button
+                    key={`${hit.tokenAddress}:${hit.poolAddress}`}
+                    onClick={() => {
+                      setAddressInput(targetAddr);
+                      void runLookup(targetAddr);
+                    }}
+                    aria-pressed={isPicked(targetAddr)}
+                    className={`grid grid-cols-[minmax(0,1.3fr)_auto_auto_auto] gap-x-3 items-center text-left text-[11.5px] px-1.5 py-1 rounded hover:bg-note border-b border-dashed border-ink/10 last:border-0 ${isPicked(targetAddr) ? "bg-note outline outline-2 outline-blue" : ""}`}
+                  >
+                    <span className="truncate">
+                      {isPicked(targetAddr) && <span className="text-blue font-bold">✓ </span>}
+                      <span className="mono font-semibold text-navy">{hit.symbol}</span>{" "}
+                      <span className="text-ink-3">{hit.name}</span>
+                    </span>
+                    <span className="mono text-ink-2 text-right">{priceText(hit.priceUsd)}</span>
+                    <span className="mono text-ink-3 text-right" title="Money in the main trading pool">
+                      pool {money(hit.reserveUsd)}
+                    </span>
+                    <span className="mono text-ink-3 text-right" title="Traded in the last 24 hours">
+                      24h {money(hit.volume24hUsd ?? 0)}
+                    </span>
+                  </button>
+                );
+              })}
+            {!browseBusy && browseHits.length === 0 && <p className="text-[11.5px] text-ink-3 px-1">No tokens to show right now.</p>}
+          </div>
+        </div>
+      )}
 
       {searchHits.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-0.5">
@@ -508,8 +747,10 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
                   setAddressInput(targetAddr);
                   void runLookup(targetAddr);
                 }}
-                className="text-[11.5px] px-2 py-1 border border-navy/40 bg-note/70 hover:bg-note rounded flex items-center gap-1.5 mono"
+                aria-pressed={isPicked(targetAddr)}
+                className={`text-[11.5px] px-2 py-1 border border-navy/40 bg-note/70 hover:bg-note rounded flex items-center gap-1.5 mono ${isPicked(targetAddr) ? pickedRing : ""}`}
               >
+                {isPicked(targetAddr) && <span className="text-blue font-bold">✓</span>}
                 <span className="font-semibold text-navy">{hit.symbol}</span>
                 <span className="text-ink-2">${hit.priceUsd < 0.01 ? hit.priceUsd.toFixed(5) : hit.priceUsd.toFixed(3)}</span>
                 <span className="text-ink-3">(${Math.round(hit.reserveUsd / 1000)}k liq)</span>

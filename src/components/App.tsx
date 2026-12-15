@@ -15,6 +15,7 @@ import { KindChip } from "./MessageParts";
 import DemoDirector from "./DemoDirector";
 import Tour from "./Tour";
 import Workbench from "./Workbench";
+import type { LiveContext } from "./SolanaLiveBar";
 
 type ThreadRow = { id: string; title: string; sim_id: string; memory_on: boolean; updated_at: string };
 type MemRow = { id: string; kind: string; sim_id: string | null; text: string; status: string; source: string; created_at: string };
@@ -128,6 +129,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
   const [simId, setSimId] = useState(SIMS[0].id);
   const [dials, setDials] = useState<Record<string, ParamValue>>(defaultParams(SIMS[0].params));
   const [flashKeys, setFlashKeys] = useState<string[]>([]);
+  const [liveContext, setLiveContext] = useState<LiveContext | null>(null);
   const [runSignal, setRunSignal] = useState(0);
   // Saved checks are always on. Old threads may still carry memory_on=false from before.
   const memoryOn = true;
@@ -687,6 +689,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
                 simId={simId}
                 dials={dials}
                 memoryOn={memoryOn}
+                live={liveContext}
                 username={me.user.username}
                 sandbox={sandbox}
                 suggestions={SUGGESTIONS[simId] ?? (sim.custom ? CUSTOM_SUGGESTIONS : [])}
@@ -733,6 +736,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
               dials={dials}
               onDial={onDial}
               onApplyLiveParams={(nextParams) => applyDials({ simId: sim.id, params: nextParams, runTest: false })}
+              onLiveContext={setLiveContext}
               onReset={() => setDials(defaultParams(sim.params))}
               onPreset={applyPreset}
               flashKeys={flashKeys}

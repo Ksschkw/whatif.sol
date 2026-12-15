@@ -75,4 +75,27 @@ export class TokenSafetyRouter {
       return mapErrorToResponse(caught, correlationId, operation, this.logger);
     }
   }
+
+  /**
+   * Handle GET /api/solana/token-browse?list=trending|top.
+   * Takes Fetch Request. Returns a list of Solana tokens to pick from, or mapped DomainError.
+   */
+  async getTokenBrowse(request: Request): Promise<Response> {
+    const correlationId = resolveCorrelationId(request.headers);
+    const operation = "router.get_token_browse";
+    try {
+      const principalKey = this.rateLimiter.resolvePrincipalKey(request);
+      this.rateLimiter.assertAllowed(principalKey, correlationId, operation);
+
+      const list = new URL(request.url).searchParams.get("list") === "top" ? "top" : "trending";
+      const payload = await this.service.browseSolanaTokens(list, correlationId);
+
+      return new Response(JSON.stringify(payload), {
+        status: 200,
+        headers: buildSecurityHeaders({ correlationId }),
+      });
+    } catch (caught) {
+      return mapErrorToResponse(caught, correlationId, operation, this.logger);
+    }
+  }
 }

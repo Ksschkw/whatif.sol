@@ -75,8 +75,11 @@ export class TokenSafetyService {
     const effectivePoolReserve = leadPool && leadPool.reserveUsd > 0 ? leadPool.reserveUsd : totalReserveUsd;
     const estimatedSlippagePct = estimateAmmSlippagePct(inputQuery.buyUsd, effectivePoolReserve);
     const sellPressurePct = leadPool ? computeSellPressurePct(leadPool.buys24h, leadPool.sells24h) : 50;
-    const top10HoldersPct = marketRecord?.top10DistributionPct ?? rpcSnapshot.top10HoldersPct;
-    const top1HolderPct = marketRecord?.top1HolderPct ?? rpcSnapshot.top1HolderPct;
+    // SOL is the network's own coin: its wrapped-SOL holder list is mostly pools and programs, so a
+    // "top 10 holders" share says nothing about a creator dumping it. Leave it unknown instead of alarming.
+    const isNativeSol = inputQuery.address === "So11111111111111111111111111111111111111112";
+    const top10HoldersPct = isNativeSol ? null : (marketRecord?.top10DistributionPct ?? rpcSnapshot.top10HoldersPct);
+    const top1HolderPct = isNativeSol ? null : (marketRecord?.top1HolderPct ?? rpcSnapshot.top1HolderPct);
     const symbol = marketRecord?.symbol ?? "SPL";
 
     const topPool: PoolSnapshot | null = leadPool
@@ -192,5 +195,25 @@ export class TokenSafetyService {
       });
     }
     return await this.marketCrud.searchSolanaPools(inputQuery.query, correlationId);
+  }
+
+  /**
+   * List Solana tokens to browse: trending now, or busiest by 24h volume.
+   * Takes the list kind and correlationId. Returns hits and source tier.
+   */
+  async browseSolanaTokens(
+    kind: "trending" | "top",
+    correlationId: string,
+  ): Promise<{ readonly hits: readonly CoinGeckoSearchPoolHit[]; readonly sourceTier: string }> {
+    if (!this.config.featureFlags.feature_solana_live_enrichment) {
+      throw new ValidationError({
+        operation: "browse_solana_tokens",
+        layer: "service",
+        correlationId,
+        userMessage: "Live Solana token lists are currently paused by system configuration.",
+        nextStep: "Type a token name or paste a token address instead.",
+      });
+    }
+    return await this.marketCrud.browseSolanaPools(kind, correlationId);
   }
 }

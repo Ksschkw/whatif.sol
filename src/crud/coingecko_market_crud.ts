@@ -123,6 +123,60 @@ function toNullableFiniteNumber(rawField: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/**
+ * Turn a CoinGecko/GeckoTerminal pool list envelope into one hit per base token.
+ * Takes the raw envelope and the most hits to keep. Returns CoinGeckoSearchPoolHit rows.
+ */
+function parsePoolHits(envelope: unknown, limit: number, skipAddresses: ReadonlySet<string> = new Set()): CoinGeckoSearchPoolHit[] {
+  const rawPoolRows = readWireValue(envelope, "data");
+  const poolRows = Array.isArray(rawPoolRows) ? (rawPoolRows as Array<WireRecord>) : [];
+  const includedTokens = new Map<string, WireRecord>();
+  const rawIncluded = readWireValue(envelope, "included");
+  if (Array.isArray(rawIncluded)) {
+    for (const incItem of rawIncluded) {
+      const rec = incItem as WireRecord;
+      const incId = typeof rec.id === "string" ? rec.id : "";
+      const attrs = readWireRecord(rec, "attributes");
+      if (incId && attrs) includedTokens.set(incId, attrs);
+    }
+  }
+
+  const seenTokens = new Set<string>();
+  const hits: CoinGeckoSearchPoolHit[] = [];
+
+  for (const row of poolRows) {
+    const attrs = readWireRecord(row, "attributes") ?? {};
+    const rels = readWireRecord(row, "relationships");
+    const baseRef = readWireRecord(readWireRecord(rels, "base_token"), "data");
+    const dexRef = readWireRecord(readWireRecord(rels, "dex"), "data");
+    const baseId = typeof baseRef?.id === "string" ? baseRef.id : "";
+    const baseAttrs = includedTokens.get(baseId);
+    const tokenAddress = String(baseAttrs?.address ?? baseId.replace(/^solana_/, ""));
+    if (!tokenAddress || seenTokens.has(tokenAddress) || skipAddresses.has(tokenAddress)) continue;
+    seenTokens.add(tokenAddress);
+
+    const pairLabel = String(attrs.name ?? "TOKEN / SOL");
+    const symbol = String(baseAttrs?.symbol ?? pairLabel.split("/")[0]?.trim() ?? "SPL");
+    const name = String(baseAttrs?.name ?? symbol);
+    const volObj = (attrs.volume_usd as WireRecord | undefined) ?? {};
+
+    hits.push({
+      tokenAddress,
+      poolAddress: String(attrs.address ?? ""),
+      symbol,
+      name,
+      pairLabel,
+      dexName: String(dexRef?.id ?? "solana").replace(/-/g, " "),
+      priceUsd: toFiniteNumber(attrs.base_token_price_usd, 0),
+      reserveUsd: toFiniteNumber(attrs.reserve_in_usd, 0),
+      volume24hUsd: toFiniteNumber(volObj.h24, 0),
+    });
+    if (hits.length >= limit) break;
+  }
+
+  return hits;
+}
+
 export class CoinGeckoMarketCrud {
   private readonly config: AppConfig;
   private readonly policy: OutboundDependencyPolicy;
@@ -322,7 +376,10 @@ export class CoinGeckoMarketCrud {
       }
     }
 
-    const topPools = rawPools.slice(0, 5).map((poolItem) => {
+    const topPools = [...rawPools]
+      .sort((left, right) => toFiniteNumber(readWireRecord(right, "attributes")?.reserve_in_usd, 0) - toFiniteNumber(readWireRecord(left, "attributes")?.reserve_in_usd, 0))
+      .slice(0, 5)
+      .map((poolItem) => {
       const attrs = readWireRecord(poolItem, "attributes") ?? {};
       const rels = readWireRecord(poolItem, "relationships");
       const tx24 = ((attrs.transactions as WireRecord | undefined)?.h24 ?? {}) as WireRecord;
@@ -785,55 +842,7 @@ export class CoinGeckoMarketCrud {
     const encodedQuery = encodeURIComponent(queryText);
     const hasKey = this.config.coingeckoTier !== "public_fallback";
 
-    const parseHits = (envelope: unknown, tier: CoinGeckoTier) => {
-      const rawPoolRows = readWireValue(envelope, "data");
-      const poolRows = Array.isArray(rawPoolRows) ? (rawPoolRows as Array<WireRecord>) : [];
-      const includedTokens = new Map<string, WireRecord>();
-      const rawIncluded = readWireValue(envelope, "included");
-      if (Array.isArray(rawIncluded)) {
-        for (const incItem of rawIncluded) {
-          const rec = incItem as WireRecord;
-          const incId = typeof rec.id === "string" ? rec.id : "";
-          const attrs = readWireRecord(rec, "attributes");
-          if (incId && attrs) includedTokens.set(incId, attrs);
-        }
-      }
-
-      const seenTokens = new Set<string>();
-      const hits: CoinGeckoSearchPoolHit[] = [];
-
-      for (const row of poolRows) {
-        const attrs = readWireRecord(row, "attributes") ?? {};
-        const rels = readWireRecord(row, "relationships");
-        const baseRef = readWireRecord(readWireRecord(rels, "base_token"), "data");
-        const dexRef = readWireRecord(readWireRecord(rels, "dex"), "data");
-        const baseId = typeof baseRef?.id === "string" ? baseRef.id : "";
-        const baseAttrs = includedTokens.get(baseId);
-        const tokenAddress = String(baseAttrs?.address ?? baseId.replace(/^solana_/, ""));
-        if (!tokenAddress || seenTokens.has(tokenAddress)) continue;
-        seenTokens.add(tokenAddress);
-
-        const pairLabel = String(attrs.name ?? "TOKEN / SOL");
-        const symbol = String(baseAttrs?.symbol ?? pairLabel.split("/")[0]?.trim() ?? "SPL");
-        const name = String(baseAttrs?.name ?? symbol);
-        const volObj = (attrs.volume_usd as WireRecord | undefined) ?? {};
-
-        hits.push({
-          tokenAddress,
-          poolAddress: String(attrs.address ?? ""),
-          symbol,
-          name,
-          pairLabel,
-          dexName: String(dexRef?.id ?? "solana").replace(/-/g, " "),
-          priceUsd: toFiniteNumber(attrs.base_token_price_usd, 0),
-          reserveUsd: toFiniteNumber(attrs.reserve_in_usd, 0),
-          volume24hUsd: toFiniteNumber(volObj.h24, 0),
-        });
-        if (hits.length >= 6) break;
-      }
-
-      return { hits, sourceTier: tier };
-    };
+    const parseHits = (envelope: unknown, tier: CoinGeckoTier) => ({ hits: parsePoolHits(envelope, 6), sourceTier: tier });
 
     const execution = await this.policy.execute<{ readonly hits: readonly CoinGeckoSearchPoolHit[]; readonly sourceTier: CoinGeckoTier }>({
       correlationId,
@@ -857,6 +866,55 @@ export class CoinGeckoMarketCrud {
           signal,
         );
         return parseHits(envelope, "public_fallback");
+      },
+    });
+
+    if (!execution.ok) {
+      throw execution.error;
+    }
+
+    this.writeCache(cacheKey, execution.payload);
+    return execution.payload;
+  }
+
+  /**
+   * List Solana tokens people can browse: trending pools right now, or the busiest pools by 24h volume.
+   * Uses the CoinGecko on-chain API with a key and the keyless GeckoTerminal feed without one.
+   * Takes the list kind and correlationId. Returns up to 24 hits, one per token, skipping SOL and dollar stablecoins.
+   */
+  async browseSolanaPools(
+    kind: "trending" | "top",
+    correlationId: string,
+  ): Promise<{ readonly hits: readonly CoinGeckoSearchPoolHit[]; readonly sourceTier: CoinGeckoTier }> {
+    const cacheKey = `browse:${this.config.coingeckoTier}:${kind}`;
+    const cached = this.readCache<{ readonly hits: readonly CoinGeckoSearchPoolHit[]; readonly sourceTier: CoinGeckoTier }>(cacheKey);
+    if (cached) return cached;
+
+    const hasKey = this.config.coingeckoTier !== "public_fallback";
+    const path =
+      kind === "trending"
+        ? "/networks/solana/trending_pools?include=base_token,quote_token,dex&page=1"
+        : "/networks/solana/pools?include=base_token,quote_token,dex&page=1&sort=h24_volume_usd_desc";
+    const plainBases = new Set([
+      "So11111111111111111111111111111111111111112",
+      "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+      "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+    ]);
+
+    const execution = await this.policy.execute<{ readonly hits: readonly CoinGeckoSearchPoolHit[]; readonly sourceTier: CoinGeckoTier }>({
+      correlationId,
+      operation: `coingecko.browse_solana_pools.${kind}`,
+      idempotent: true,
+      executePrimary: async (signal) => {
+        if (!hasKey) {
+          throw new Error("COINGECKO_API_KEY unset; using public GeckoTerminal pool lists");
+        }
+        const envelope = await this.fetchJson(`${this.config.coingeckoBaseUrl}/onchain${path}`, this.buildPrimaryHeaders(), signal);
+        return { hits: parsePoolHits(envelope, 24, plainBases), sourceTier: this.config.coingeckoTier };
+      },
+      executeFallback: async (_reason, signal) => {
+        const envelope = await this.fetchJson(`${this.config.geckoterminalBaseUrl}${path}`, {}, signal);
+        return { hits: parsePoolHits(envelope, 24, plainBases), sourceTier: "public_fallback" as CoinGeckoTier };
       },
     });
 

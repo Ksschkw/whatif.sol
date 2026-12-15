@@ -1,6 +1,6 @@
 /**
- * Pre-populated realistic workspace threads, transcripts, and saved checks
- * so Demo & Live Explorer mode opens directly as a complete signed-in session.
+ * Example workspace for guests: sample threads, transcripts and saved checks.
+ * Every number here is a made-up example, and the UI labels it that way.
  */
 
 import type { UIMessage } from "ai";
@@ -27,7 +27,7 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     id: "dm-1",
     kind: "CONSTRAINT",
     sim_id: "solana_preswap",
-    text: "[CONSTRAINT] Reject any Solana token pool below $50,000 liquidity or active Freeze Authority.",
+    text: "[CONSTRAINT] Example: Reject any Solana token pool below $50,000 liquidity or active Freeze Authority.",
     status: "done",
     created_at: "2026-12-14T18:10:00Z",
   },
@@ -35,7 +35,7 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     id: "dm-2",
     kind: "WIN",
     sim_id: "solana_lp",
-    text: "[WIN] Raydium SOL/USDC 0.25% pool generated +$150 fees vs -$23 IL (+$127 net ahead) at -35% SOL.",
+    text: "[WIN] Example: Raydium SOL/USDC 0.25% pool generated +$150 fees vs -$23 IL (+$127 net ahead) at -35% SOL.",
     status: "done",
     created_at: "2026-12-14T19:22:00Z",
   },
@@ -43,7 +43,7 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     id: "dm-3",
     kind: "CONSTRAINT",
     sim_id: "solana_wallet",
-    text: "[CONSTRAINT] Maintain emergency wallet floor >= $1,800 USD under a -35% SOL crash.",
+    text: "[CONSTRAINT] Example: Maintain emergency wallet floor >= $1,800 USD under a -35% SOL crash.",
     status: "done",
     created_at: "2026-12-14T20:05:00Z",
   },
@@ -51,7 +51,7 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     id: "dm-4",
     kind: "INSIGHT",
     sim_id: "solana_rwa",
-    text: "[INSIGHT] Live EUR 120 checkout settles ~$128.88 USDC cleanly when pool depth exceeds $120k.",
+    text: "[INSIGHT] Example: EUR 120 checkout settles ~$128.88 USDC cleanly when pool depth exceeds $120k.",
     status: "done",
     created_at: "2026-12-14T21:40:00Z",
   },
@@ -59,7 +59,7 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     id: "dm-5",
     kind: "FAILURE",
     sim_id: "solana_preswap",
-    text: "[FAILURE] Blocked $500 swap into thin $6k meme pool (14.2% slippage and Freeze Authority active).",
+    text: "[FAILURE] Example: Blocked $500 swap into thin $6k meme pool (14.2% slippage and Freeze Authority active).",
     status: "done",
     created_at: "2026-12-15T00:15:00Z",
   },
@@ -68,28 +68,28 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
 export const DEMO_THREADS: readonly DemoThreadRow[] = [
   {
     id: "demo-preswap-jup",
-    title: "Pre-Swap: $JUP Safety Check",
+    title: "Example: Pre-Swap: $JUP Safety Check",
     sim_id: "solana_preswap",
     memory_on: true,
     updated_at: "2026-12-15T02:10:00Z",
   },
   {
     id: "demo-lp-sol-usdc",
-    title: "SOL/USDC LP (-35% Stress)",
+    title: "Example: SOL/USDC LP (-35% Stress)",
     sim_id: "solana_lp",
     memory_on: true,
     updated_at: "2026-12-15T01:45:00Z",
   },
   {
     id: "demo-rwa-eur-checkout",
-    title: "EUR 120 Checkout & RWA Hedge",
+    title: "Example: EUR 120 Checkout & RWA Hedge",
     sim_id: "solana_rwa",
     memory_on: true,
     updated_at: "2026-12-15T01:10:00Z",
   },
   {
     id: "demo-wallet-drill",
-    title: "Phantom Crash Drill (-35% SOL)",
+    title: "Example: Phantom Crash Drill (-35% SOL)",
     sim_id: "solana_wallet",
     memory_on: true,
     updated_at: "2026-12-15T00:30:00Z",
@@ -116,7 +116,7 @@ export const DEMO_MESSAGES_BY_THREAD: Readonly<Record<string, UIMessage[]>> = {
         } as never,
         {
           type: "text",
-          text: "Welcome back, kossy.sol. I applied your $50k minimum pool rule from My checks and loaded live CoinGecko + Solana RPC checks.",
+          text: "This is an example conversation with made-up sample numbers, so you can see how a check reads. Type any token, like BONK, to get real live numbers.",
         },
       ],
     },
@@ -136,14 +136,14 @@ export const DEMO_MESSAGES_BY_THREAD: Readonly<Record<string, UIMessage[]>> = {
               {
                 stepId: "st-1",
                 tool: "inspect_solana_token",
-                title: "CoinGecko Pool + Solana RPC · $JUP",
+                title: "Sample numbers · CoinGecko Pool + Solana RPC · $JUP",
                 detail: "JUP/USDC Orca pool depth $450,000 · Mint Revoked · Freeze Revoked · Top 10 holders 22%",
                 status: "done",
               },
               {
                 stepId: "st-2",
                 tool: "set_dials",
-                title: "Deterministic Slippage Verified",
+                title: "Sample numbers · Deterministic Slippage Verified",
                 detail: "$250 trade impact: ~0.11% slippage. Meets every saved safety limit.",
                 status: "done",
               },
@@ -174,14 +174,14 @@ export const DEMO_MESSAGES_BY_THREAD: Readonly<Record<string, UIMessage[]>> = {
               {
                 stepId: "lp-1",
                 tool: "fetch_pool_ohlcv",
-                title: "CoinGecko 30d OHLCV · SOL/USDC",
+                title: "Sample numbers · CoinGecko 30d OHLCV · SOL/USDC",
                 detail: "Pool TVL $500,000 · 24h Volume $800,000 · Fee Tier 0.25%",
                 status: "done",
               },
               {
                 stepId: "lp-2",
                 tool: "set_dials",
-                title: "Simulated -35% Stress Over 30 Days",
+                title: "Sample numbers · Simulated -35% Stress Over 30 Days",
                 detail: "Fee revenue +$150 vs -2.26% (-$23) Impermanent Loss -> +$127 net ahead of holding.",
                 status: "done",
               },
@@ -212,7 +212,7 @@ export const DEMO_MESSAGES_BY_THREAD: Readonly<Record<string, UIMessage[]>> = {
               {
                 stepId: "rwa-1",
                 tool: "quote_fiat_or_rwa",
-                title: "CoinGecko /simple/price & /rwas/markets",
+                title: "Sample numbers · CoinGecko /simple/price & /rwas/markets",
                 detail: "1 EUR = $1.074 USD -> EUR 120.00 settles ~$128.88 USDC (<1.5% slippage).",
                 status: "done",
               },
@@ -243,7 +243,7 @@ export const DEMO_MESSAGES_BY_THREAD: Readonly<Record<string, UIMessage[]>> = {
               {
                 stepId: "wal-1",
                 tool: "inspect_wallet_exposure",
-                title: "Wallet Shock Simulation (-35% SOL)",
+                title: "Sample numbers · Wallet Shock Simulation (-35% SOL)",
                 detail: "Ending value ~$1,788–$1,806 depending on long-tail downside beta vs your $1,800 floor.",
                 status: "done",
               },

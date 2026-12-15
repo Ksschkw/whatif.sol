@@ -20,6 +20,7 @@ import {
   inspectPoolOhlcvForAgent,
   inspectSolanaTokenForAgent,
   inspectWalletExposureForAgent,
+  cleanLiveContext,
   quoteFiatAndRwaForAgent,
 } from "@/lib/agent-tools";
 
@@ -39,6 +40,7 @@ type Body = {
   simId?: string;
   dials?: Record<string, ParamValue>;
   memoryOn?: boolean;
+  live?: unknown;
 };
 
 function textOf(m: UIMessage | undefined) {
@@ -146,6 +148,7 @@ export async function POST(req: Request) {
             }),
             execute: async ({ query, buyUsd }) => {
               const inspection = await inspectSolanaTokenForAgent(query, buyUsd ?? 250);
+              if (!inspection.ok) return { ...inspection, runTest: false };
               const target = find(inspection.simId);
               if (target) {
                 sim = target;
@@ -167,6 +170,7 @@ export async function POST(req: Request) {
             }),
             execute: async ({ poolOrTicker, depositUsd, priceMovePct, days }) => {
               const poolRes = await inspectPoolOhlcvForAgent(poolOrTicker, depositUsd ?? 1000, priceMovePct ?? -35, days ?? 30);
+              if (!poolRes.ok) return { ...poolRes, runTest: false };
               const target = find(poolRes.simId);
               if (target) {
                 sim = target;
@@ -207,6 +211,7 @@ export async function POST(req: Request) {
             }),
             execute: async ({ wallet, solShockPct }) => {
               const digest = await inspectWalletExposureForAgent(wallet, solShockPct ?? -35);
+              if (!digest.ok) return { ...digest, runTest: false };
               const target = find(digest.simId);
               if (target) {
                 sim = target;
@@ -321,6 +326,7 @@ export async function POST(req: Request) {
             dials,
             memoryOn,
             recalled: recallError ? `(memory recall failed: ${recallError})` : memoriesForPrompt(recalled),
+            live: cleanLiveContext(body.live),
           }),
           messages: await convertToModelMessages(body.messages),
           tools,

@@ -5,7 +5,7 @@ import type { HostToSim, SimMetrics, SimResult, SimToHost, SimView } from "@/lib
 import { defaultParams, type ParamValue, type SimDef, type SimPreset } from "@/lib/sims";
 import { Control, RunButton, StressGauge } from "./Controls";
 import Icon from "./Icon";
-import SolanaLiveBar from "./SolanaLiveBar";
+import SolanaLiveBar, { type LiveContext } from "./SolanaLiveBar";
 
 type Props = {
   sim: SimDef;
@@ -14,6 +14,8 @@ type Props = {
   dials: Record<string, ParamValue>;
   onDial: (key: string, value: ParamValue) => void;
   onApplyLiveParams?: (params: Record<string, ParamValue>) => void;
+  /** what live data the bar loaded, so the chat can talk about it */
+  onLiveContext?: (ctx: LiveContext | null) => void;
   onReset: () => void;
   /** One-click scenario: sets every dial (unlisted ones go back to their defaults). */
   onPreset: (preset: SimPreset) => void;
@@ -27,7 +29,7 @@ type Props = {
   busyNote?: string | null;
 };
 
-export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParams, onReset, onPreset, flashKeys, theme, runSignal, onResult, onSimError, busyNote }: Props) {
+export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParams, onLiveContext, onReset, onPreset, flashKeys, theme, runSignal, onResult, onSimError, busyNote }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [ready, setReady] = useState(false);
   const [metrics, setMetrics] = useState<SimMetrics | null>(null);
@@ -142,7 +144,7 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
     <section className="flex flex-col h-full min-h-0 overflow-y-auto overscroll-contain">
       {/* on short windows this column scrolls, so the control panel is always reachable instead of being cut off */}
       {sim.category === "solana" && onApplyLiveParams && (
-        <SolanaLiveBar key={sim.id} sim={sim} dials={dials} onApplyLiveParams={onApplyLiveParams} />
+        <SolanaLiveBar key={sim.id} sim={sim} dials={dials} onApplyLiveParams={onApplyLiveParams} onLiveContext={onLiveContext} />
       )}
       {/* drawing sheet */}
       <div data-tour="bench" className="group relative flex-1 min-h-[300px] sm:min-h-[360px] mx-2 my-1.5 sm:m-3 sm:mb-2 ink-box overflow-hidden bg-sheet">

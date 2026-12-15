@@ -10,6 +10,56 @@ const fmt = (v: number, step = 1) => (step < 1 ? v.toFixed(Math.min(2, String(st
 
 type CommonProps = { spec: ParamSpec; value: ParamValue; onChange: (v: ParamValue) => void; flash?: boolean };
 
+/** The number under a dial or slider. Click it to type an exact amount; Enter or click away to set it, Escape to cancel. */
+function TypeInValue({ spec, v, step, min, max, onChange, className }: { spec: ParamSpec; v: number; step: number; min: number; max: number; onChange: (v: ParamValue) => void; className: string }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const commit = () => {
+    const n = parseFloat(draft.replace(/[^0-9.+-eE]/g, ""));
+    if (Number.isFinite(n)) onChange(Math.round(clamp(n, min, max) * 100) / 100);
+    setEditing(false);
+  };
+  if (editing) {
+    return (
+      <span className={className}>
+        <input
+          autoFocus
+          type="number"
+          inputMode="decimal"
+          min={min}
+          max={max}
+          step="any"
+          value={draft}
+          aria-label={`Type a value for ${spec.label}`}
+          onChange={(e) => setDraft(e.target.value)}
+          onFocus={(e) => e.target.select()}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit();
+            else if (e.key === "Escape") setEditing(false);
+          }}
+          className="w-[84px] mono text-[13px] text-ink bg-sheet border-[1.5px] border-blue rounded-[3px] px-1 py-0 text-center focus:outline-none"
+        />
+        {spec.unit && <span className="text-ink-3 text-[11px] ml-0.5">{spec.unit}</span>}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      title={`Click to type an exact ${spec.label.toLowerCase()} (${fmt(min, step)} to ${fmt(max, step)})`}
+      onClick={() => {
+        setDraft(String(v));
+        setEditing(true);
+      }}
+      className={`${className} cursor-text border-b border-dashed border-ink-3/60 hover:border-blue hover:text-blue`}
+    >
+      {fmt(v, step)}
+      {spec.unit && <span className="text-ink-3 text-[11px] ml-0.5">{spec.unit}</span>}
+    </button>
+  );
+}
+
 /* ---------------------------------------------------------------- Rotary dial */
 
 export function Dial({ spec, value, onChange, flash }: CommonProps) {
@@ -98,10 +148,7 @@ export function Dial({ spec, value, onChange, flash }: CommonProps) {
           <circle cx="50" cy="50" r="3" fill="currentColor" />
         </g>
       </svg>
-      <div className="mono text-[13px] -mt-1 text-ink">
-        {fmt(v, step)}
-        {spec.unit && <span className="text-ink-3 text-[11px] ml-0.5">{spec.unit}</span>}
-      </div>
+      <TypeInValue spec={spec} v={v} step={step} min={min} max={max} onChange={onChange} className="mono text-[13px] -mt-1 text-ink" />
       <div className="hand text-[13px] text-ink-2 leading-tight text-center max-w-[96px]">{spec.label}</div>
     </div>
   );
@@ -133,10 +180,7 @@ export function Fader({ spec, value, onChange, flash }: CommonProps) {
         <label htmlFor={id} className="hand text-[13px] text-ink-2">
           {spec.label}
         </label>
-        <span className="mono text-[13px] text-ink">
-          {fmt(v, step)}
-          {spec.unit && <span className="text-ink-3 text-[11px] ml-0.5">{spec.unit}</span>}
-        </span>
+        <TypeInValue spec={spec} v={v} step={step} min={min} max={max} onChange={onChange} className="mono text-[13px] text-ink" />
       </div>
       <div className="relative h-7">
         <svg className="absolute inset-0 w-full h-full text-ink" preserveAspectRatio="none" viewBox="0 0 200 28" aria-hidden>

@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import { ValidationError } from "../../src/core/errors.ts";
 import { parseBlinkGetQuery, parseBlinkPostInput } from "../../src/schemas/blink_action_schema.ts";
 import { parsePoolCheckInput } from "../../src/schemas/pool_simulation_schema.ts";
-import { parseTokenCheckInput } from "../../src/schemas/token_safety_schema.ts";
+import { parseTokenCheckInput, parseTokenSearchInput } from "../../src/schemas/token_safety_schema.ts";
 import { parseWalletDigestInput } from "../../src/schemas/wallet_digest_schema.ts";
 
 const SOL_MINT = "So11111111111111111111111111111111111111112";
@@ -58,6 +58,21 @@ describe("schemas strict boundary validation", () => {
 
     assert.throws(
       () => parseBlinkPostInput({ token: SOL_MINT }, { account: WALLET_ADDR, admin: true }, "corr-s10"),
+      (err: unknown) => err instanceof ValidationError,
+    );
+  });
+
+  it("validates plain-English token search queries and rejects 1-char or extra keys", () => {
+    const validSearch = parseTokenSearchInput({ query: "  bonk\t" }, "corr-s11");
+    assert.equal(validSearch.query, "bonk");
+
+    assert.throws(
+      () => parseTokenSearchInput({ query: "a" }, "corr-s12"),
+      (err: unknown) => err instanceof ValidationError && Boolean(err.fieldErrors?.query),
+    );
+
+    assert.throws(
+      () => parseTokenSearchInput({ query: "jupiter", injected: "bad" }, "corr-s13"),
       (err: unknown) => err instanceof ValidationError,
     );
   });

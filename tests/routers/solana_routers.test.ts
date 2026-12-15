@@ -43,6 +43,48 @@ describe("routers end-to-end HTTP contracts", () => {
           );
         }
 
+        if (url.includes("/onchain/search/pools")) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  attributes: {
+                    address: "pool1",
+                    name: "SOL / USDC",
+                    base_token_price_usd: "155",
+                    reserve_in_usd: "800000",
+                    volume_usd: { h24: "400000" },
+                  },
+                  relationships: {
+                    base_token: { data: { id: "solana_So11111111111111111111111111111111111111112" } },
+                    dex: { data: { id: "raydium" } },
+                  },
+                },
+              ],
+              included: [
+                {
+                  id: "solana_So11111111111111111111111111111111111111112",
+                  attributes: {
+                    address: "So11111111111111111111111111111111111111112",
+                    symbol: "SOL",
+                    name: "Wrapped SOL",
+                  },
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (url.includes("/simple/price")) {
+          return new Response(
+            JSON.stringify({
+              "usd-coin": { usd: 1, eur: 0.92, gbp: 0.79, cad: 1.38, aud: 1.54, myr: 4.45, ngn: 1600, php: 58.2 },
+            }),
+            { status: 200 },
+          );
+        }
+
         if (url.includes("/pools")) {
           return new Response(
             JSON.stringify({
@@ -109,6 +151,30 @@ describe("routers end-to-end HTTP contracts", () => {
         new Request("https://whatif.sol/api/solana/token-check?address=notvalid"),
       );
       assert.equal(badResp.status, 400);
+
+      const searchOk = await container.tokenSafetyRouter.getTokenSearch(
+        new Request("https://whatif.sol/api/solana/token-search?query=sol", {
+          headers: { "x-correlation-id": "corr-router-2" },
+        }),
+      );
+      assert.equal(searchOk.status, 200);
+      const searchBody = (await searchOk.json()) as { hits: Array<{ symbol: string }> };
+      assert.equal(searchBody.hits[0].symbol, "SOL");
+
+      const searchBad = await container.tokenSafetyRouter.getTokenSearch(
+        new Request("https://whatif.sol/api/solana/token-search?query=s"),
+      );
+      assert.equal(searchBad.status, 400);
+
+      const fxOk = await container.poolSimulationRouter.getFiatRates(
+        new Request("https://whatif.sol/api/solana/fiat-rates", {
+          headers: { "x-correlation-id": "corr-router-3" },
+        }),
+      );
+      assert.equal(fxOk.status, 200);
+      const fxBody = (await fxOk.json()) as { usdPerFiatUnit: Record<string, number> };
+      assert.ok((fxBody.usdPerFiatUnit.EUR ?? 0) > 1);
+      assert.ok((fxBody.usdPerFiatUnit.NGN ?? 0) > 0);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

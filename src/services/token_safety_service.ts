@@ -13,9 +13,9 @@ import {
   type PoolSnapshot,
   type TokenSafetyAssessment,
 } from "../models/entities/token_safety_model.ts";
-import type { CoinGeckoMarketCrud } from "../crud/coingecko_market_crud.ts";
+import type { CoinGeckoMarketCrud, CoinGeckoSearchPoolHit } from "../crud/coingecko_market_crud.ts";
 import type { SolanaRpcCrud } from "../crud/solana_rpc_crud.ts";
-import type { ValidatedTokenCheckInput } from "../schemas/token_safety_schema.ts";
+import type { ValidatedTokenCheckInput, ValidatedTokenSearchInput } from "../schemas/token_safety_schema.ts";
 
 export class TokenSafetyService {
   private readonly config: AppConfig;
@@ -142,5 +142,25 @@ export class TokenSafetyService {
         freezeRevoked: rpcSnapshot.freezeAuthorityRevoked ?? true,
       },
     };
+  }
+
+  /**
+   * Search Solana tokens and pools by plain-English name, ticker, or contract address.
+   * Takes ValidatedTokenSearchInput and correlationId. Returns search hits and source tier.
+   */
+  async searchSolanaTokens(
+    inputQuery: ValidatedTokenSearchInput,
+    correlationId: string,
+  ): Promise<{ readonly hits: readonly CoinGeckoSearchPoolHit[]; readonly sourceTier: string }> {
+    if (!this.config.featureFlags.feature_solana_live_enrichment) {
+      throw new ValidationError({
+        operation: "search_solana_tokens",
+        layer: "service",
+        correlationId,
+        userMessage: "Live Solana token search is currently paused by system configuration.",
+        nextStep: "Enable FEATURE_SOLANA_LIVE_ENRICHMENT or paste a token address directly.",
+      });
+    }
+    return await this.marketCrud.searchSolanaPools(inputQuery.query, correlationId);
   }
 }

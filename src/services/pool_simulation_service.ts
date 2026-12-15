@@ -119,4 +119,24 @@ export class PoolSimulationService {
     }
     return await this.marketCrud.listRwaMarkets(correlationId);
   }
+
+  /**
+   * Fetch live USDC-to-fiat FX rates from CoinGecko /simple/price.
+   * Takes correlationId. Returns map of fiat currency code to USD value per unit and sourceTier.
+   */
+  async getLiveFiatRates(correlationId: string): Promise<{
+    readonly usdPerFiatUnit: Readonly<Record<string, number>>;
+    readonly sourceTier: "pro" | "demo" | "public_fallback";
+  }> {
+    if (!this.config.featureFlags.feature_solana_live_enrichment) {
+      throw new ValidationError({
+        operation: "get_live_fiat_rates",
+        layer: "service",
+        correlationId,
+        userMessage: "Live CoinGecko FX rate lookup is currently paused by configuration.",
+        nextStep: "Enable FEATURE_SOLANA_LIVE_ENRICHMENT to load live fiat conversion rates.",
+      });
+    }
+    return await this.marketCrud.getUsdcFiatRates(correlationId);
+  }
 }

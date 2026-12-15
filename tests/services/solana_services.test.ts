@@ -216,4 +216,48 @@ describe("services layer orchestration and invariants", () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("TokenSafetyService searches tokens and PoolSimulationService loads live CoinGecko FX", async () => {
+    const config = loadConfig({});
+    const marketStub = {
+      searchSolanaPools: async (queryText: string) => ({
+        hits: [
+          {
+            tokenAddress: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN",
+            poolAddress: "pool-jup-1",
+            symbol: queryText.toUpperCase(),
+            name: "Jupiter",
+            pairLabel: "JUP / USDC",
+            dexName: "orca",
+            priceUsd: 1.08,
+            reserveUsd: 5_200_000,
+            volume24hUsd: 2_100_000,
+          },
+        ],
+        sourceTier: "public_fallback" as const,
+      }),
+      getUsdcFiatRates: async () => ({
+        usdPerFiatUnit: { EUR: 1.086957, NGN: 0.000625 },
+        sourceTier: "pro" as const,
+      }),
+    } as unknown as CoinGeckoMarketCrud;
+
+    const rpcStub = {} as unknown as SolanaRpcCrud;
+    const tokenService = new TokenSafetyService(config, marketStub, rpcStub);
+    const searchRes = await tokenService.searchSolanaTokens({ query: "jup" }, "corr-svc-6");
+    assert.equal(searchRes.hits.length, 1);
+    assert.equal(searchRes.hits[0].symbol, "JUP");
+
+    const poolService = new PoolSimulationService(config, marketStub);
+    const fxRes = await poolService.getLiveFiatRates("corr-svc-7");
+    assert.equal(fxRes.sourceTier, "pro");
+    assert.equal(fxRes.usdPerFiatUnit.NGN, 0.000625);
+
+    const disabledConfig = loadConfig({ FEATURE_SOLANA_LIVE_ENRICHMENT: "false" });
+    const pausedTokenService = new TokenSafetyService(disabledConfig, marketStub, rpcStub);
+    await assert.rejects(
+      () => pausedTokenService.searchSolanaTokens({ query: "jup" }, "corr-svc-8"),
+      (err: unknown) => err instanceof Error && err.message.includes("paused"),
+    );
+  });
 });

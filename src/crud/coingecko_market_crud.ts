@@ -72,6 +72,23 @@ export interface CoinGeckoRwaRecord {
   readonly volume24hUsd: number;
 }
 
+export interface CoinGeckoSearchPoolHit {
+  readonly tokenAddress: string;
+  readonly poolAddress: string;
+  readonly symbol: string;
+  readonly name: string;
+  readonly pairLabel: string;
+  readonly dexName: string;
+  readonly priceUsd: number;
+  readonly reserveUsd: number;
+  readonly volume24hUsd: number;
+}
+
+export interface CoinGeckoFiatRatesRecord {
+  readonly usdPerFiatUnit: Readonly<Record<string, number>>;
+  readonly sourceTier: CoinGeckoTier;
+}
+
 interface CacheEntry {
   readonly expiresAtMs: number;
   readonly valuePayload: unknown;
@@ -686,6 +703,161 @@ export class CoinGeckoMarketCrud {
           };
         });
         return { items, sourceTier: "public_fallback" };
+      },
+    });
+
+    if (!execution.ok) {
+      throw execution.error;
+    }
+
+    this.writeCache(cacheKey, execution.payload);
+    return execution.payload;
+  }
+
+  /**
+   * Search Solana DEX pools and tokens by token name, ticker, or address via CoinGecko onchain search.
+   * Falls back cleanly to public GeckoTerminal search when COINGECKO_API_KEY is unset.
+   * Takes search query string and correlationId. Returns bounded array of CoinGeckoSearchPoolHit.
+   */
+  async searchSolanaPools(
+    queryText: string,
+    correlationId: string,
+  ): Promise<{ readonly hits: readonly CoinGeckoSearchPoolHit[]; readonly sourceTier: CoinGeckoTier }> {
+    const cacheKey = `search:${this.config.coingeckoTier}:${queryText.toLowerCase()}`;
+    const cached = this.readCache<{ readonly hits: readonly CoinGeckoSearchPoolHit[]; readonly sourceTier: CoinGeckoTier }>(cacheKey);
+    if (cached) return cached;
+
+    const encodedQuery = encodeURIComponent(queryText);
+    const hasKey = this.config.coingeckoTier !== "public_fallback";
+
+    const parseHits = (envelope: unknown, tier: CoinGeckoTier) => {
+      const rawPoolRows = readWireValue(envelope, "data");
+      const poolRows = Array.isArray(rawPoolRows) ? (rawPoolRows as Array<WireRecord>) : [];
+      const includedTokens = new Map<string, WireRecord>();
+      const rawIncluded = readWireValue(envelope, "included");
+      if (Array.isArray(rawIncluded)) {
+        for (const incItem of rawIncluded) {
+          const rec = incItem as WireRecord;
+          const incId = typeof rec.id === "string" ? rec.id : "";
+          const attrs = readWireRecord(rec, "attributes");
+          if (incId && attrs) includedTokens.set(incId, attrs);
+        }
+      }
+
+      const seenTokens = new Set<string>();
+      const hits: CoinGeckoSearchPoolHit[] = [];
+
+      for (const row of poolRows) {
+        const attrs = readWireRecord(row, "attributes") ?? {};
+        const rels = readWireRecord(row, "relationships");
+        const baseRef = readWireRecord(readWireRecord(rels, "base_token"), "data");
+        const dexRef = readWireRecord(readWireRecord(rels, "dex"), "data");
+        const baseId = typeof baseRef?.id === "string" ? baseRef.id : "";
+        const baseAttrs = includedTokens.get(baseId);
+        const tokenAddress = String(baseAttrs?.address ?? baseId.replace(/^solana_/, ""));
+        if (!tokenAddress || seenTokens.has(tokenAddress)) continue;
+        seenTokens.add(tokenAddress);
+
+        const pairLabel = String(attrs.name ?? "TOKEN / SOL");
+        const symbol = String(baseAttrs?.symbol ?? pairLabel.split("/")[0]?.trim() ?? "SPL");
+        const name = String(baseAttrs?.name ?? symbol);
+        const volObj = (attrs.volume_usd as WireRecord | undefined) ?? {};
+
+        hits.push({
+          tokenAddress,
+          poolAddress: String(attrs.address ?? ""),
+          symbol,
+          name,
+          pairLabel,
+          dexName: String(dexRef?.id ?? "solana").replace(/-/g, " "),
+          priceUsd: toFiniteNumber(attrs.base_token_price_usd, 0),
+          reserveUsd: toFiniteNumber(attrs.reserve_in_usd, 0),
+          volume24hUsd: toFiniteNumber(volObj.h24, 0),
+        });
+        if (hits.length >= 6) break;
+      }
+
+      return { hits, sourceTier: tier };
+    };
+
+    const execution = await this.policy.execute<{ readonly hits: readonly CoinGeckoSearchPoolHit[]; readonly sourceTier: CoinGeckoTier }>({
+      correlationId,
+      operation: "coingecko.search_solana_pools",
+      idempotent: true,
+      executePrimary: async (signal) => {
+        if (!hasKey) {
+          throw new Error("COINGECKO_API_KEY unset; using public GeckoTerminal pool search");
+        }
+        const envelope = await this.fetchJson(
+          `${this.config.coingeckoBaseUrl}/onchain/search/pools?query=${encodedQuery}&network=solana&include=base_token,quote_token,dex&page=1`,
+          this.buildPrimaryHeaders(),
+          signal,
+        );
+        return parseHits(envelope, this.config.coingeckoTier);
+      },
+      executeFallback: async (_reason, signal) => {
+        const envelope = await this.fetchJson(
+          `${this.config.geckoterminalBaseUrl}/search/pools?query=${encodedQuery}&network=solana&include=base_token,quote_token,dex&page=1`,
+          {},
+          signal,
+        );
+        return parseHits(envelope, "public_fallback");
+      },
+    });
+
+    if (!execution.ok) {
+      throw execution.error;
+    }
+
+    this.writeCache(cacheKey, execution.payload);
+    return execution.payload;
+  }
+
+  /**
+   * Fetch live USDC-to-fiat conversion rates from CoinGecko /simple/price for Pay-Any-Token settlement.
+   * Returns USD value per 1 unit of EUR, GBP, CAD, AUD, MYR, NGN, and PHP.
+   * Takes correlationId. Returns CoinGeckoFiatRatesRecord.
+   */
+  async getUsdcFiatRates(correlationId: string): Promise<CoinGeckoFiatRatesRecord> {
+    const cacheKey = `fiat:${this.config.coingeckoTier}`;
+    const cached = this.readCache<CoinGeckoFiatRatesRecord>(cacheKey);
+    if (cached) return cached;
+
+    const currencies = ["eur", "gbp", "cad", "aud", "myr", "ngn", "php"];
+    const queryUrl = `/simple/price?ids=usd-coin&vs_currencies=usd,${currencies.join(",")}`;
+
+    const parseRates = (rawQuote: unknown, tier: CoinGeckoTier): CoinGeckoFiatRatesRecord => {
+      const usdc = readWireRecord(rawQuote, "usd-coin") ?? {};
+      const usdPerUsdc = toFiniteNumber(usdc.usd, 1);
+      const usdPerFiatUnit: Record<string, number> = {};
+      for (const code of currencies) {
+        const fiatPerUsdc = toFiniteNumber(usdc[code], 0);
+        if (fiatPerUsdc > 0) {
+          usdPerFiatUnit[code.toUpperCase()] = Number((usdPerUsdc / fiatPerUsdc).toFixed(6));
+        }
+      }
+      return { usdPerFiatUnit, sourceTier: tier };
+    };
+
+    const execution = await this.policy.execute<CoinGeckoFiatRatesRecord>({
+      correlationId,
+      operation: "coingecko.get_usdc_fiat_rates",
+      idempotent: true,
+      executePrimary: async (signal) => {
+        const quote = await this.fetchJson(
+          `${this.config.coingeckoBaseUrl}${queryUrl}`,
+          this.buildPrimaryHeaders(),
+          signal,
+        );
+        return parseRates(quote, this.config.coingeckoTier);
+      },
+      executeFallback: async (_reason, signal) => {
+        const quote = await this.fetchJson(
+          `https://api.coingecko.com/api/v3${queryUrl}`,
+          {},
+          signal,
+        );
+        return parseRates(quote, "public_fallback");
       },
     });
 

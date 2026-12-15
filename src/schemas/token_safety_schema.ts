@@ -114,3 +114,53 @@ export function parseTokenCheckInput(
 
   return checked.data;
 }
+
+const TokenSearchSchema = z
+  .object({
+    query: z.string().min(2).max(64),
+  })
+  .strict();
+
+export interface ValidatedTokenSearchInput {
+  readonly query: string;
+}
+
+/**
+ * Parse and validate Solana token name, symbol, or address search query.
+ *
+ * Input path guarantees:
+ * 1. Valid input: a 2-to-64 character ticker or name such as "bonk" or "jupiter" returns ValidatedTokenSearchInput.
+ * 2. Worst plausible input: whitespace-only, 1-char query, or trailing tabs returns an actionable ValidationError.
+ * 3. Adversarial input: control bytes, bidi overrides, extra keys, or 10k-character queries are stripped or rejected fail-closed.
+ *
+ * Takes raw query map and correlationId. Returns ValidatedTokenSearchInput. Raises ValidationError.
+ */
+export function parseTokenSearchInput(
+  rawQuery: { readonly query?: unknown; readonly [extraKey: string]: unknown },
+  correlationId: string,
+): ValidatedTokenSearchInput {
+  const extraKey = Object.keys(rawQuery).find((keyName) => keyName !== "query");
+  if (extraKey) {
+    throw new ValidationError({
+      operation: "parse_token_search_input",
+      layer: "schema",
+      correlationId,
+      userMessage: `Unexpected query field "${extraKey}" was included in your token search.`,
+      nextStep: "Send only the query parameter.",
+    });
+  }
+
+  const cleaned = typeof rawQuery.query === "string" ? normalizeUserText(rawQuery.query) : "";
+  const checked = TokenSearchSchema.safeParse({ query: cleaned });
+  if (!checked.success) {
+    throw new ValidationError({
+      operation: "parse_token_search_input",
+      layer: "schema",
+      correlationId,
+      userMessage: "Type at least 2 characters (a token name, ticker, or Solana address) to search.",
+      nextStep: "Enter a token name like bonk or jup (2 to 64 characters) and search again.",
+      fieldErrors: { query: "Enter 2 to 64 characters." },
+    });
+  }
+  return checked.data;
+}

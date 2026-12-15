@@ -205,4 +205,110 @@ describe("crud layer CoinGecko, Solana RPC, and snapshot persistence", () => {
       fs.rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("searches Solana DEX pools by ticker via Pro endpoint and falls back to GeckoTerminal", async () => {
+    const requestedUrls: string[] = [];
+    const proFetch = async (input: string | URL | Request) => {
+      requestedUrls.push(String(input));
+      return new Response(
+        JSON.stringify({
+          data: [
+            {
+              attributes: {
+                address: "pool-bonk-1",
+                name: "BONK / SOL",
+                base_token_price_usd: "0.000031",
+                reserve_in_usd: "4200000",
+                volume_usd: { h24: "980000" },
+              },
+              relationships: {
+                base_token: { data: { id: "solana_DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" } },
+                dex: { data: { id: "raydium" } },
+              },
+            },
+            {
+              attributes: {
+                address: "pool-bonk-2",
+                name: "BONK / USDC",
+                base_token_price_usd: "0.000031",
+                reserve_in_usd: "1200000",
+                volume_usd: { h24: "300000" },
+              },
+              relationships: {
+                base_token: { data: { id: "solana_DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263" } },
+                dex: { data: { id: "orca" } },
+              },
+            },
+          ],
+          included: [
+            {
+              id: "solana_DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+              attributes: {
+                address: "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263",
+                symbol: "BONK",
+                name: "Bonk",
+              },
+            },
+          ],
+        }),
+        { status: 200 },
+      );
+    };
+
+    const proCrud = new CoinGeckoMarketCrud(
+      loadConfig({ COINGECKO_API_KEY: "test-pro-key-fixture", COINGECKO_API_TIER: "pro" }),
+      makePolicy("cg_search_pro"),
+      proFetch,
+    );
+    const proHits = await proCrud.searchSolanaPools("bonk", "corr-c5");
+    assert.equal(proHits.sourceTier, "pro");
+    assert.equal(proHits.hits.length, 1);
+    assert.equal(proHits.hits[0].symbol, "BONK");
+    assert.equal(proHits.hits[0].tokenAddress, "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263");
+    assert.ok(requestedUrls[0].includes("/onchain/search/pools?query=bonk&network=solana"));
+
+    let fallbackUrl = "";
+    const publicFetch = async (input: string | URL | Request) => {
+      fallbackUrl = String(input);
+      return proFetch(input);
+    };
+    const publicCrud = new CoinGeckoMarketCrud(
+      loadConfig({}),
+      makePolicy("cg_search_pub"),
+      publicFetch,
+    );
+    const fallbackHits = await publicCrud.searchSolanaPools("bonk", "corr-c6");
+    assert.equal(fallbackHits.sourceTier, "public_fallback");
+    assert.ok(fallbackUrl.startsWith("https://api.geckoterminal.com/api/v2/search/pools?query=bonk&network=solana"));
+  });
+
+  it("computes USD-per-fiat-unit rates from CoinGecko USDC /simple/price", async () => {
+    const fxFetch = async () =>
+      new Response(
+        JSON.stringify({
+          "usd-coin": {
+            usd: 1.0,
+            eur: 0.92,
+            gbp: 0.79,
+            cad: 1.38,
+            aud: 1.54,
+            myr: 4.45,
+            ngn: 1600,
+            php: 58.2,
+          },
+        }),
+        { status: 200 },
+      );
+
+    const fxCrud = new CoinGeckoMarketCrud(
+      loadConfig({}),
+      makePolicy("cg_fx"),
+      fxFetch,
+    );
+    const rates = await fxCrud.getUsdcFiatRates("corr-c7");
+    assert.equal(rates.sourceTier, "public_fallback");
+    assert.ok(Math.abs((rates.usdPerFiatUnit.EUR ?? 0) - 1.086957) < 0.00001);
+    assert.ok(Math.abs((rates.usdPerFiatUnit.NGN ?? 0) - 0.000625) < 0.00001);
+    assert.ok(Math.abs((rates.usdPerFiatUnit.GBP ?? 0) - 1.265823) < 0.00001);
+  });
 });

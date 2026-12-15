@@ -15,14 +15,15 @@
  * (checking liquidity & slippage before USDC settlement) or balancing volatile tokens
  * with tokenized stocks/commodities (RWAs).
  */
-const FX_USD = { EUR: 1.08, GBP: 1.27, CAD: 0.72, AUD: 0.65, MYR: 0.22, NGN: 0.00063, PHP: 0.017 };
+const FALLBACK_FX_USD = { EUR: 1.08, GBP: 1.27, CAD: 0.72, AUD: 0.65, MYR: 0.22, NGN: 0.00063, PHP: 0.017 };
 
 function simulate(p) {
   const mode = String(p.mode || "pay");
   if (mode === "pay") {
     const merchantAmount = Math.max(1, +p.merchantAmount);
     const currency = String(p.currency || "EUR");
-    const fxRate = FX_USD[currency] || 1;
+    const fxOverride = Number(p.liveFxUsdPerUnit);
+    const fxRate = Number.isFinite(fxOverride) && fxOverride > 0 ? fxOverride : (FALLBACK_FX_USD[currency] || 1);
     const settlementUsdc = merchantAmount * fxRate;
     const poolLiquidityUsd = Math.max(1000, +p.poolLiquidityUsd);
     const maxSlippagePct = Math.max(0.2, +p.maxSlippagePct);
@@ -71,6 +72,7 @@ Bench.init({
     mode: "pay",
     merchantAmount: 120,
     currency: "EUR",
+    liveFxUsdPerUnit: 0,
     poolLiquidityUsd: 120000,
     maxSlippagePct: 1.5,
     portfolioUsd: 5000,

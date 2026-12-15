@@ -182,6 +182,7 @@ export const SIMS: SimDef[] = [
       },
       { key: "poolLiquidityUsd", label: "Token pool depth", control: "fader", min: 1000, max: 1000000, step: 1000, unit: "$", default: 120000, showIf: { key: "mode", equals: "pay" } },
       { key: "maxSlippagePct", label: "Max slippage", control: "fader", min: 0.2, max: 5, step: 0.1, unit: "%", default: 1.5, showIf: { key: "mode", equals: "pay" } },
+      { key: "liveFxUsdPerUnit", label: "Live FX (USD/unit)", control: "fader", min: 0, max: 2, step: 0.001, unit: "$", default: 0, showIf: { key: "mode", equals: "pay" } },
       { key: "portfolioUsd", label: "Portfolio", control: "dial", min: 100, max: 500000, step: 100, unit: "$", default: 5000, showIf: { key: "mode", equals: "rwa" } },
       { key: "rwaSharePct", label: "RWA allocation", control: "fader", min: 0, max: 100, step: 5, unit: "%", default: 50, showIf: { key: "mode", equals: "rwa" } },
       { key: "cryptoShockPct", label: "Crypto shock", control: "fader", min: -80, max: 100, step: 5, unit: "%", default: -40, showIf: { key: "mode", equals: "rwa" } },

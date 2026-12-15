@@ -71,4 +71,25 @@ export class PoolSimulationRouter {
       return mapErrorToResponse(caught, correlationId, operation, this.logger);
     }
   }
+
+  /**
+   * Handle GET /api/solana/fiat-rates.
+   * Takes Fetch Request. Returns live CoinGecko USDC-to-fiat FX rates.
+   */
+  async getFiatRates(request: Request): Promise<Response> {
+    const correlationId = resolveCorrelationId(request.headers);
+    const operation = "router.get_fiat_rates";
+    try {
+      const principalKey = this.rateLimiter.resolvePrincipalKey(request);
+      this.rateLimiter.assertAllowed(principalKey, correlationId, operation);
+
+      const rates = await this.service.getLiveFiatRates(correlationId);
+      return new Response(JSON.stringify(rates), {
+        status: 200,
+        headers: buildSecurityHeaders({ correlationId }),
+      });
+    } catch (caught) {
+      return mapErrorToResponse(caught, correlationId, operation, this.logger);
+    }
+  }
 }

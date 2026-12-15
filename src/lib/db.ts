@@ -1,5 +1,5 @@
 import "server-only";
-import { neon } from "@neondatabase/serverless";
+import { makeSqlClient } from "@/core/sql-client";
 import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
@@ -74,7 +74,8 @@ const DATABASE_URL = process.env.DATABASE_URL;
 // Postgres backend
 // ---------------------------------------------------------------------------
 
-const sql = DATABASE_URL ? neon(DATABASE_URL) : null;
+// Neon hosts use Neon's HTTPS driver; any other Postgres host uses the standard pg driver.
+const sql = DATABASE_URL ? makeSqlClient(DATABASE_URL) : null;
 let schemaReady: Promise<void> | null = null;
 let pgDisabled = false;
 
@@ -174,7 +175,7 @@ export type StorageStatus = {
   /** "neon" when DATABASE_URL points at a Neon host, "other" for any other Postgres host. */
   host?: "neon" | "other" | "unreadable";
   /** Rough kind of failure when storage is postgres-error. Never the message itself. */
-  reason?: "not-neon" | "network" | "auth" | "missing-database" | "ssl" | "schema" | "permission" | "other";
+  reason?: "network" | "auth" | "missing-database" | "ssl" | "schema" | "permission" | "other";
 };
 
 function hostKind(url: string): "neon" | "other" | "unreadable" {
@@ -212,8 +213,7 @@ export async function storageStatus(): Promise<StorageStatus> {
       return { storage: "postgres", persistent: true, host };
     } catch (err) {
       const kind = failureKind(err);
-      // The Neon driver talks to Neon over HTTPS, so another Postgres host can't answer it.
-      const reason = host === "other" && (kind === "network" || kind === "other") ? "not-neon" : kind;
+      const reason = kind;
       console.warn("[db] Postgres check failed:", reason);
       return { storage: "postgres-error", persistent: false, host, reason };
     }

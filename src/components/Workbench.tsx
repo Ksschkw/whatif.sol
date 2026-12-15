@@ -163,7 +163,7 @@ export default function Workbench({ sim, srcDoc, dials, onDial, onApplyLiveParam
       </div>
 
       {/* tactile control deck */}
-      <div data-tour="controls" className="shrink-0 mx-2 sm:mx-3 mb-2 sm:mb-3 sheet ink-box flex max-h-[42%] sm:max-h-[46%] min-h-[140px]">
+      <div data-tour="controls" className="shrink-0 mx-2 sm:mx-3 mb-2 sm:mb-3 sheet ink-box flex max-h-[42%] sm:max-h-[46%] min-h-[210px] sm:min-h-[230px]">
         <div className="flex-1 min-w-0 overflow-y-auto px-3 pt-2 pb-3">
           <div className="flex items-center justify-between mb-1">
             <span className="hand text-[15px]">Control panel</span>

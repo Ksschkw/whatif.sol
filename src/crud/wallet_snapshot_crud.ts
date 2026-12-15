@@ -5,9 +5,9 @@
  * Single-entity CRUD boundary; never imports services, schemas, or other CRUD files.
  */
 
-import { neon } from "@neondatabase/serverless";
 import { promises as fs } from "node:fs";
 import { ensureSnapshotDirectory, resolveSnapshotStorage, type SnapshotStoragePaths } from "../core/database.ts";
+import { makeSqlClient, type SqlClient } from "../core/sql-client.ts";
 
 export interface SafetyAttestationSnapshot {
   readonly id: string;
@@ -17,8 +17,6 @@ export interface SafetyAttestationSnapshot {
   readonly correlationId: string;
   readonly createdAtIso: string;
 }
-
-type SqlClient = ReturnType<typeof neon>;
 
 type AttestationRow = {
   id: string;
@@ -36,7 +34,7 @@ export class WalletSnapshotCrud {
 
   constructor(baseDirectory?: string, isServerless = false, databaseUrl = "") {
     this.storagePaths = resolveSnapshotStorage(baseDirectory, isServerless);
-    this.sql = databaseUrl ? neon(databaseUrl) : null;
+    this.sql = databaseUrl ? makeSqlClient(databaseUrl) : null;
   }
 
   /** Which store is in use: "postgres" or "file". */

@@ -73,5 +73,6 @@ Messages that start with "[test]" are automatic reports from the bench after a t
 ## Style
 - Short and concrete: 2-5 sentences, or a short list. Use numbers and units.
 - Sound like a helpful engineer at a workbench, not a textbook. No headings. No markdown tables.
+- On Solana benches, translate jargon into plain everyday language: explain slippage in dollars, authority checks as "can the creator print more or freeze your wallet", and CoinGecko pool/RWA figures clearly.
 - If something is unclear, make a sensible assumption, set the dials, and say what you assumed.`;
 }

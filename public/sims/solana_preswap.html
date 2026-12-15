@@ -1,0 +1,233 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>html,body{margin:0;height:100%;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+</head>
+<body>
+<canvas id="simCanvas"></canvas>
+<script src="bench.js"></script>
+<script>
+/*
+ * Pre-Swap Safety Check Bench - translates Solana pool liquidity, top-10 holder
+ * concentration, 24h sell pressure, pool age, and mint/freeze authority into
+ * plain-language price impact and rug-risk checks before a swap.
+ */
+function simulate(p) {
+  const tradeUsd = Math.max(10, +p.tradeUsd);
+  const liquidityUsd = Math.max(500, +p.liquidityUsd);
+  const top10Pct = D.clamp(+p.top10Pct, 0, 100);
+  const sellPressurePct = D.clamp(+p.sellPressurePct, 0, 100);
+  const poolAgeDays = Math.max(0.1, +p.poolAgeDays);
+  const mintRevoked = Boolean(p.mintRevoked);
+  const freezeRevoked = Boolean(p.freezeRevoked);
+
+  const sideLiq = liquidityUsd / 2;
+  const slippagePct = Math.min(100, (tradeUsd / (sideLiq + tradeUsd)) * 100);
+  const effectiveReceiveUsd = tradeUsd * (1 - slippagePct / 100);
+  const whaleShockUsd = sideLiq * (top10Pct / 100) * 0.15;
+  const whaleDumpDropPct = Math.min(95, (whaleShockUsd / (sideLiq + whaleShockUsd)) * 100);
+
+  let riskScore = 0;
+  const issues = [];
+  if (!freezeRevoked) { riskScore += 45; issues.push("freeze authority is active (issuer can block sells)"); }
+  if (!mintRevoked) { riskScore += 20; issues.push("mint authority is active (supply can be inflated)"); }
+  if (liquidityUsd < 10000) { riskScore += 35; issues.push("liquidity is below $10,000"); }
+  else if (liquidityUsd < 50000) { riskScore += 15; issues.push("moderate pool liquidity"); }
+  if (slippagePct >= 5) { riskScore += 30; issues.push(`slippage (${slippagePct.toFixed(1)}%) exceeds 5%`); }
+  else if (slippagePct >= 1.5) { riskScore += 10; }
+  if (top10Pct >= 50) { riskScore += 30; issues.push(`top 10 wallets hold ${Math.round(top10Pct)}%`); }
+  else if (top10Pct >= 30) { riskScore += 10; }
+  if (poolAgeDays < 1) { riskScore += 15; issues.push(`pool is only ${(poolAgeDays * 24).toFixed(0)}h old`); }
+  if (sellPressurePct >= 65) { riskScore += 12; issues.push(`heavy sell pressure (${Math.round(sellPressurePct)}% sells)`); }
+
+  riskScore = Math.min(100, riskScore);
+  const passed = freezeRevoked && liquidityUsd >= 10000 && slippagePct < 5 && top10Pct < 55 && riskScore < 45;
+  return {
+    tradeUsd,
+    liquidityUsd,
+    top10Pct,
+    sellPressurePct,
+    poolAgeDays,
+    mintRevoked,
+    freezeRevoked,
+    slippagePct,
+    effectiveReceiveUsd,
+    whaleDumpDropPct,
+    riskScore,
+    passed,
+    issues,
+  };
+}
+
+let R = null;
+let anim = null;
+
+function publish(p) {
+  R = simulate(p);
+  Bench.metrics({
+    stressRatio: Math.min(1.5, R.riskScore / 50),
+    label: `Slippage ${R.slippagePct.toFixed(2)}% | Risk score ${R.riskScore}/100 | Top-10 ${Math.round(R.top10Pct)}%`,
+    values: {
+      slippagePct: Number(R.slippagePct.toFixed(2)),
+      riskScore: R.riskScore,
+      receiveUsd: Math.round(R.effectiveReceiveUsd),
+    },
+  });
+}
+
+Bench.init({
+  params: {
+    tradeUsd: 250,
+    liquidityUsd: 250000,
+    top10Pct: 22,
+    sellPressurePct: 48,
+    poolAgeDays: 45,
+    mintRevoked: true,
+    freezeRevoked: true,
+  },
+  onParams(p) {
+    if (!anim || anim.done) anim = null;
+    publish(p);
+  },
+  onReset(p) {
+    anim = null;
+    publish(p);
+  },
+  onRun(p) {
+    publish(p);
+    anim = { t0: performance.now() / 1000, dur: 3.4, done: false, p: { ...p } };
+  },
+  draw(D, p, _dt, now) {
+    if (!R) publish(p);
+    const { ctx, C, W, H } = D;
+    D.grid();
+
+    const prog = anim ? Math.min(1, (now - anim.t0) / anim.dur) : 1;
+    if (anim && !anim.done && prog >= 1) {
+      anim.done = true;
+      finish(anim.p);
+    }
+
+    D.text(`Pre-Swap Check: Swap $${D.fmt(R.tradeUsd)} against $${D.fmt(R.liquidityUsd)} liquidity`, 18, 28, { size: 15 });
+    D.text(
+      `Estimated price impact: ${R.slippagePct.toFixed(2)}% (receive ~$${D.fmt(R.effectiveReceiveUsd, 0)}) | Safety risk: ${R.riskScore}/100`,
+      18,
+      48,
+      { size: 12, mono: true, color: R.passed ? C.green : C.red },
+    );
+
+    // Left: Pool liquidity tank vs trade pour
+    const bx = 28, by = 78, bw = Math.min(185, W * 0.34), bh = Math.max(150, H - 170);
+    D.rect(bx, by, bw, bh, { seed: 11 });
+    const liqRatio = D.clamp(Math.log10(Math.max(500, R.liquidityUsd)) / Math.log10(2000000), 0.08, 1);
+    const fillH = (bh - 12) * liqRatio;
+    ctx.fillStyle = R.liquidityUsd >= 50000 ? C.blue : R.liquidityUsd >= 10000 ? C.amber : C.red;
+    ctx.globalAlpha = 0.25;
+    ctx.fillRect(bx + 4, by + bh - 4 - fillH, bw - 8, fillH);
+    ctx.globalAlpha = 1;
+
+    // Animated swap wave inside bucket
+    const waveY = by + bh - 4 - fillH;
+    const dropFrac = Math.min(1, R.slippagePct / 20);
+    const dropPx = fillH * dropFrac * prog;
+    if (prog > 0.05) {
+      D.line(bx + 6, waveY + dropPx, bx + bw - 6, waveY + dropPx, { color: C.red, dash: [5, 4], width: 2, single: true });
+    }
+    D.text("POOL LIQUIDITY", bx + bw / 2, by + 18, { size: 11, mono: true, align: "center", color: C.ink2 });
+    D.text(`$${D.fmt(R.liquidityUsd)}`, bx + bw / 2, by + bh / 2, { size: 17, mono: true, align: "center" });
+    D.text(`Slippage: ${(R.slippagePct * prog).toFixed(2)}%`, bx + bw / 2, by + bh + 20, {
+      size: 12,
+      mono: true,
+      align: "center",
+      color: R.slippagePct >= 5 ? C.red : C.ink,
+    });
+
+    // Right: Authority checks & Whale/Sell pressure bars
+    const rx = bx + bw + 34;
+    const rw = Math.max(210, W - rx - 24);
+    const cardW = (rw - 14) / 2;
+
+    // Authority badges
+    const authCards = [
+      { label: "Mint Authority", ok: R.mintRevoked, okText: "REVOKED (FIXED)", badText: "ACTIVE (CAN MINT)" },
+      { label: "Freeze Authority", ok: R.freezeRevoked, okText: "REVOKED (SAFE)", badText: "ACTIVE (CAN FREEZE)" },
+    ];
+    authCards.forEach((card, idx) => {
+      const cx = rx + idx * (cardW + 14);
+      const col = card.ok ? C.green : C.red;
+      D.rect(cx, by, cardW, 56, { seed: 30 + idx, color: col, fill: col, fillAlpha: 0.1 });
+      D.text(card.label, cx + 10, by + 20, { size: 11, color: C.ink2 });
+      D.text(card.ok ? card.okText : card.badText, cx + 10, by + 40, { size: 11.5, mono: true, color: col });
+    });
+
+    // Gauge bars: Top-10 concentration, 24h sell pressure, and Pool age safety
+    const bars = [
+      {
+        title: `Top 10 Holders Share (${Math.round(R.top10Pct)}%)`,
+        pct: (R.top10Pct / 100) * prog,
+        bad: R.top10Pct >= 50,
+        warn: R.top10Pct >= 30,
+      },
+      {
+        title: `24h Sell Pressure (${Math.round(R.sellPressurePct)}% sells)`,
+        pct: (R.sellPressurePct / 100) * prog,
+        bad: R.sellPressurePct >= 65,
+        warn: R.sellPressurePct >= 55,
+      },
+      {
+        title: `Pool Maturity (${R.poolAgeDays.toFixed(1)} days old)`,
+        pct: Math.min(1, R.poolAgeDays / 30) * prog,
+        bad: R.poolAgeDays < 1,
+        warn: R.poolAgeDays < 7,
+      },
+    ];
+
+    bars.forEach((bar, idx) => {
+      const gy = by + 84 + idx * 54;
+      const barCol = bar.bad ? C.red : bar.warn ? C.amber : C.green;
+      D.text(bar.title, rx, gy, { size: 12, color: C.ink });
+      D.rect(rx, gy + 8, rw, 18, { seed: 60 + idx });
+      const fw = Math.max(4, (rw - 6) * D.clamp(bar.pct, 0, 1));
+      ctx.fillStyle = barCol;
+      ctx.globalAlpha = 0.45;
+      ctx.fillRect(rx + 3, gy + 11, fw, 12);
+      ctx.globalAlpha = 1;
+    });
+
+    if (anim && anim.done) {
+      D.stamp(
+        R.passed ? "SAFE TO SWAP" : "HIGH RUG RISK",
+        rx + rw * 0.5,
+        by + bh - 26,
+        R.passed ? C.green : C.red,
+      );
+    } else if (!anim) {
+      D.text("(live preview - press RUN TEST to run the full safety check)", 18, H - 12, { size: 11, color: C.ink3 });
+    }
+  },
+});
+
+function finish(p) {
+  const s = simulate(p);
+  const summary = s.passed
+    ? `$${D.fmt(s.tradeUsd)} swap passes safety check: $${D.fmt(s.liquidityUsd)} liquidity, ${s.slippagePct.toFixed(2)}% slippage, risk score ${s.riskScore}/100.`
+    : `$${D.fmt(s.tradeUsd)} swap flagged high risk (${s.riskScore}/100): ${s.issues.slice(0, 2).join(", ")}.`;
+  Bench.result({
+    passed: s.passed,
+    summary,
+    failureReason: s.passed ? undefined : s.issues.join("; "),
+    score: 100 - s.riskScore,
+    scoreLabel: "Safety score (0-100)",
+    metrics: {
+      slippagePct: Number(s.slippagePct.toFixed(2)),
+      riskScore: s.riskScore,
+      liquidityUsd: Math.round(s.liquidityUsd),
+    },
+  });
+}
+</script>
+</body>
+</html>

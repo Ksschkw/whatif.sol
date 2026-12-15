@@ -93,6 +93,16 @@ const CARDS: Card[] = [
 - Crops (smallholder, tropics): maize 90-120 days, 1.5-3 t/ha (5+ with good inputs); cassava 9-18 months, 10-20 t/ha; tomato 70-90 days. 1 ha = 10,000 m².
 - People: ~2000-2500 kcal/day, 2-3 L water/day, walking burns ~4 kcal/min, running ~10.`,
   },
+  {
+    id: "solana",
+    words: /\b(solana|spl|token|memecoin|swap|slippage|liquidity|pool|lp|impermanent|raydium|orca|jupiter|rug|mint|freeze|whale|wallet|pnl|rwa|tokenized|coingecko|blink|usdc)\b/i,
+    text: `Solana and DeFi reference:
+- Constant-product AMM slippage: price impact approx tradeUsd / (reserveUsd / 2 + tradeUsd).
+- 50/50 LP impermanent loss for relative price change factor r = P_end / P_start: IL = (2*sqrt(r))/(1+r) - 1 (at r=2 or r=0.5, IL = -5.72%; at r=0.65, IL = -2.26%).
+- LP daily fees = dailyVolumeUsd * feeTier * (depositUsd / poolTvlUsd). Typical Solana DEX fee tiers: 0.01% (stables), 0.25% (Raydium standard), 0.30% (Orca), 1.00% (volatile).
+- Token safety flags: Mint authority revoked = supply fixed; Freeze authority revoked = issuer cannot freeze wallets; Top-10 holder concentration >= 50% indicates high dump risk.
+- Solana native SOL decimals = 9; USDC/USDT/PYUSD decimals = 6.`,
+  },
 ];
 
 /** The reference cards that fit a request (at most `max`, best keyword match first). */

@@ -190,13 +190,23 @@ export default function Tour({ onClose }: { onClose: () => void }) {
         style={{ left: card.x, top: card.y, width: cardWidth(), maxHeight: window.innerHeight - 24, overflowY: "auto" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <span className="mono text-[11px] text-ink-3">
             {i + 1} / {steps.length}
           </span>
-          <button onClick={finish} className="hand text-[13px] text-ink-3 hover:text-ink underline decoration-dotted">
-            skip tour
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={finish} className="hand text-[13px] text-ink-3 hover:text-ink underline decoration-dotted">
+              skip tour
+            </button>
+            <button
+              onClick={finish}
+              className="w-6 h-6 flex items-center justify-center rounded border border-ink/25 hover:bg-note text-ink text-[12px] font-bold"
+              aria-label="Close tour"
+              title="Close"
+            >
+              ✕
+            </button>
+          </div>
         </div>
         <h3 className="hand text-[21px] leading-tight mt-1">{step.title}</h3>
         <p className="text-[14.5px] text-ink-2 mt-1.5 leading-snug">{step.body}</p>

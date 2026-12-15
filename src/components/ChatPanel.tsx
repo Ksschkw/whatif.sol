@@ -4,7 +4,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useEffect, useRef, useState } from "react";
 import type { ParamValue } from "@/lib/sims";
-import { BootstrapCard, Markdown, RecallLine, TestCard, ToolCard } from "./MessageParts";
+import { AgentTraceCard, BootstrapCard, Markdown, RecallLine, TestCard, ToolCard } from "./MessageParts";
 
 export type ChatBody = { simId: string; dials: Record<string, ParamValue>; memoryOn: boolean };
 export type ChatApi = { send: (text: string, body: ChatBody) => void; busy: () => boolean };
@@ -24,6 +24,7 @@ type Props = {
   /** The AI built a new bench or changed the current one: load its code and open it. */
   onBenchChanged: (simId: string) => void;
   onMemoryChanged: () => void;
+  onAddLocalMemory?: (rule: { kind: "CONSTRAINT" | "INSIGHT" | "WIN"; sentence: string; simId: string }) => void;
   onFinished: () => void;
 };
 
@@ -53,6 +54,20 @@ export default function ChatPanel(props: Props) {
         applied.add(p.toolCallId);
         if (p.type === "tool-set_dials" && p.output) {
           props.onSetDials({ simId: String(p.output.simId), params: (p.output.params ?? {}) as Record<string, ParamValue>, runTest: Boolean(p.output.runTest) });
+        } else if (
+          (p.type === "tool-inspect_solana_token" ||
+            p.type === "tool-fetch_pool_ohlcv" ||
+            p.type === "tool-quote_fiat_or_rwa" ||
+            p.type === "tool-inspect_wallet_exposure") &&
+          p.output?.params
+        ) {
+          const targetSim = String(p.output.simId ?? props.simId);
+          if (targetSim !== props.simId) props.onSwitchBench(targetSim);
+          props.onSetDials({
+            simId: targetSim,
+            params: (p.output.params ?? {}) as Record<string, ParamValue>,
+            runTest: Boolean(p.output.runTest),
+          });
         } else if (p.type === "tool-switch_bench" && p.output) {
           props.onSwitchBench(String(p.output.simId));
         } else if ((p.type === "tool-build_bench" && p.output?.built) || (p.type === "tool-revise_bench" && p.output?.revised)) {
@@ -66,16 +81,12 @@ export default function ChatPanel(props: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
 
-  const busy = status === "submitted" || status === "streaming";
+  const [agentBusy, setAgentBusy] = useState(false);
+  const busy = status === "submitted" || status === "streaming" || agentBusy;
   const busyRef = useRef(busy);
   useEffect(() => {
     busyRef.current = busy;
   }, [busy]);
-  useEffect(() => {
-    props.registerApi({ send: (text, body) => sendMessage({ text }, { body }), busy: () => busyRef.current });
-    return () => props.registerApi(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sendMessage]);
 
   const [sandboxNotes, setSandboxNotes] = useState<UIMessage[]>([]);
   const [input, setInput] = useState("");
@@ -83,34 +94,99 @@ export default function ChatPanel(props: Props) {
   const seqRef = useRef(0);
   useEffect(() => {
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
-  }, [messages, sandboxNotes, status]);
+  }, [messages, sandboxNotes, status, agentBusy]);
 
-  function submit(text: string) {
-    const t = text.trim();
-    if (!t || busy) return;
-    if (props.sandbox) {
-      seqRef.current += 1;
-      const seq = seqRef.current;
-      const userMsg: UIMessage = { id: `sb-u-${seq}`, role: "user", parts: [{ type: "text", text: t }] };
-      const botMsg: UIMessage = {
-        id: `sb-a-${seq}`,
+  async function runLiveAgentTurn(t: string, bodyOverride?: ChatBody) {
+    seqRef.current += 1;
+    const seq = seqRef.current;
+    const userMsg: UIMessage = { id: `ag-u-${seq}`, role: "user", parts: [{ type: "text", text: t }] };
+    setSandboxNotes((prev) => [...prev, userMsg]);
+    setInput("");
+    setAgentBusy(true);
+    try {
+      const targetSim = bodyOverride?.simId ?? props.simId;
+      const res = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: t, simId: targetSim, memoryOn: bodyOverride?.memoryOn ?? props.memoryOn }),
+      });
+      const outcome = (await res.json()) as {
+        simId?: string;
+        dials?: Record<string, ParamValue>;
+        runTest?: boolean;
+        steps?: Array<{ stepId: string; tool: string; title: string; detail: string; status: "done" | "warn" }>;
+        reply?: string;
+        rememberRule?: { kind: "CONSTRAINT" | "INSIGHT" | "WIN"; sentence: string };
+        error?: string;
+      };
+      if (!res.ok || outcome.error) {
+        throw new Error(outcome.error || "Could not complete live inspection right now.");
+      }
+
+      const nextSimId = outcome.simId || targetSim;
+      if (nextSimId !== props.simId) {
+        props.onSwitchBench(nextSimId);
+      }
+      if (outcome.dials && Object.keys(outcome.dials).length > 0) {
+        props.onSetDials({ simId: nextSimId, params: outcome.dials, runTest: Boolean(outcome.runTest) });
+      }
+      if (outcome.rememberRule && props.memoryOn && props.onAddLocalMemory) {
+        props.onAddLocalMemory({
+          kind: outcome.rememberRule.kind,
+          sentence: outcome.rememberRule.sentence,
+          simId: nextSimId,
+        });
+      }
+
+      const parts: UIMessage["parts"] = [];
+      if (outcome.steps && outcome.steps.length > 0) {
+        parts.push({ type: "data-agent", data: { steps: outcome.steps } } as never);
+      }
+      parts.push({
+        type: "text",
+        text: outcome.reply || "Live inspection finished and synced to the workbench dials.",
+      });
+      const botMsg: UIMessage = { id: `ag-a-${seq}`, role: "assistant", parts };
+      setSandboxNotes((prev) => [...prev, botMsg]);
+    } catch (e) {
+      const errMsg: UIMessage = {
+        id: `ag-e-${seq}`,
         role: "assistant",
         parts: [
           {
             type: "text",
-            text: t.startsWith("[test]")
-              ? "Live test completed cleanly in Sandbox. Sign in from the top menu anytime to save lessons to Walrus Memory and unlock AI chat."
-              : "You are in Instant Sandbox mode: all live CoinGecko searches, Solana RPC checks, dials, Blinks, and simulations work right on the Workbench tab. Sign in anytime (or add GROQ_API_KEY) for full conversational AI reasoning & custom bench generation.",
+            text: e instanceof Error ? e.message : "Live CoinGecko lookup paused briefly; adjust dials directly on the workbench.",
           },
         ],
       };
-      setSandboxNotes((prev) => [...prev, userMsg, botMsg]);
-      setInput("");
+      setSandboxNotes((prev) => [...prev, errMsg]);
+    } finally {
+      setAgentBusy(false);
+    }
+  }
+
+  function submit(text: string, bodyOverride?: ChatBody) {
+    const t = text.trim();
+    if (!t || busy) return;
+    if (props.sandbox) {
+      void runLiveAgentTurn(t, bodyOverride);
       return;
     }
-    sendMessage({ text: t }, { body: bodyNow() });
+    sendMessage({ text: t }, { body: bodyOverride ?? bodyNow() });
     setInput("");
   }
+
+  useEffect(() => {
+    props.registerApi({
+      send: (text, body) => {
+        if (props.sandbox) void runLiveAgentTurn(text, body);
+        else sendMessage({ text }, { body });
+      },
+      busy: () => busyRef.current,
+    });
+    return () => props.registerApi(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sendMessage, props.sandbox, props.simId, props.memoryOn]);
 
   const shownMessages = props.sandbox ? [...messages, ...sandboxNotes] : messages;
   const onlyGreeting = shownMessages.length <= 1;
@@ -121,10 +197,10 @@ export default function ChatPanel(props: Props) {
         {shownMessages.map((m) => (
           <Message key={m.id} m={m} username={props.username} />
         ))}
-        {status === "submitted" && <div className="hand text-ink-3 pulse">WhatIf.sol is thinking…</div>}
+        {busy && <div className="hand text-ink-3 pulse">WhatIf.sol Agent is inspecting live data…</div>}
         {error && (
           <div className="ink-box-soft border-red text-red px-3 py-2 text-[13px] mono">
-            {error.message || "Something went wrong."} <button className="underline ml-2" onClick={() => location.reload()}>reload</button>
+            {error.message || "Could not reach the assistant right now."} <button className="underline ml-2" onClick={() => location.reload()}>reload</button>
           </div>
         )}
         {onlyGreeting && props.suggestions.length > 0 && (
@@ -136,6 +212,24 @@ export default function ChatPanel(props: Props) {
             ))}
           </div>
         )}
+      </div>
+
+      <div className="px-3 pb-1.5 flex flex-wrap gap-1.5">
+        {[
+          { label: "⚡ Agent: Check $JUP", prompt: "Is $JUP safe for a $250 swap?" },
+          { label: "⚡ Agent: LP vs Hold", prompt: "Does SOL/USDC LP beat hold if SOL drops 35%?" },
+          { label: "⚡ Agent: EUR -> USDC", prompt: "Convert EUR 120 checkout into USDC using live FX" },
+        ].map((chip) => (
+          <button
+            key={chip.label}
+            type="button"
+            disabled={busy}
+            onClick={() => submit(chip.prompt)}
+            className="mono text-[10.5px] px-2 py-0.5 rounded-[3px] border border-navy/35 bg-note/60 text-navy hover:bg-note disabled:opacity-45"
+          >
+            {chip.label}
+          </button>
+        ))}
       </div>
 
       <form
@@ -193,6 +287,10 @@ function Message({ m, username }: { m: UIMessage; username: string }) {
         if (part.type === "text") return part.text.trim() ? <Markdown key={i} text={part.text} /> : null;
         if (part.type === "data-bootstrap") return <BootstrapCard key={i} data={part.data as never} />;
         if (part.type === "data-memory") return <RecallLine key={i} data={part.data as never} />;
+        if (part.type === "data-agent") {
+          const payload = (part as { data?: { steps?: ReadonlyArray<{ stepId: string; tool: string; title: string; detail: string; status: "done" | "warn" }> } }).data;
+          return payload?.steps ? <AgentTraceCard key={i} steps={payload.steps} /> : null;
+        }
         if (part.type.startsWith("tool-")) return <ToolCard key={i} part={part as never} />;
         return null;
       })}

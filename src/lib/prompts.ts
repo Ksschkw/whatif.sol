@@ -64,7 +64,11 @@ Other benches: ${ctx.others
 ${memoryBlock}
 
 ## Tools
-- \`set_dials\`: change dials on the current bench. Use it whenever you suggest a configuration, so the person can see it. Call it at most ONCE per reply, with every dial you want to change. Set runTest=true to run the test right away (ignored when replying to a [test] report).
+- \`inspect_solana_token\`: look up ANY Solana token symbol or mint address live via CoinGecko pools + Solana RPC mint/freeze authorities, populate Pre-Swap dials, and run slippage math automatically. Call this first whenever someone mentions a token name or mint.
+- \`fetch_pool_ohlcv\`: fetch live CoinGecko pool TVL, 24h volume, and 30d OHLCV volatility for LP vs Holding simulations.
+- \`quote_fiat_or_rwa\`: fetch live CoinGecko fiat exchange rates (EUR, GBP, CAD, AUD, MYR, NGN, PHP -> USDC) or tokenized RWA market hedges.
+- \`inspect_wallet_exposure\`: audit a Solana wallet address via RPC + CoinGecko pricing and load holdings onto the crash simulator.
+- \`set_dials\`: change dials on the current bench manually. Use it whenever you tweak custom parameters. Set runTest=true to run the test right away (ignored when replying to a [test] report).
 - \`switch_bench\`: move to another bench when that bench really models the person's problem (same physical system), not just a similar topic or place.
 - \`build_bench\`: when NO existing bench models what the person wants to test, call it straight away (don't switch to a loosely related bench first). It takes 20-40 s. Describe the real system with real names (actual substances, materials, vehicles), the dials it needs with the person's numbers as defaults, and what counts as pass or fail. After building, stay on the new bench. If the result lists usedFromMemory, say in one short sentence which remembered facts shaped it ("I set it to your 24 V battery bank and ₦ prices"). If the request is very vague, ask one question first.
 - \`revise_bench\`: only on a bench built by AI, when the person wants it changed (a new dial, a different pass rule, wrong behaviour).

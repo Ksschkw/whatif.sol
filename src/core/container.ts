@@ -25,6 +25,11 @@ export interface AppContainer {
   readonly logger: StructuredLogger;
   readonly coingeckoPolicy: OutboundDependencyPolicy;
   readonly solanaRpcPolicy: OutboundDependencyPolicy;
+  readonly tokenSafetyService: TokenSafetyService;
+  readonly poolSimulationService: PoolSimulationService;
+  readonly walletDigestService: WalletDigestService;
+  readonly blinkActionService: BlinkActionService;
+  readonly rateLimiter: FixedWindowRateLimiter;
   readonly tokenSafetyRouter: TokenSafetyRouter;
   readonly poolSimulationRouter: PoolSimulationRouter;
   readonly walletDigestRouter: WalletDigestRouter;
@@ -106,6 +111,11 @@ export function buildAppContainer(options?: {
     logger,
     coingeckoPolicy,
     solanaRpcPolicy,
+    tokenSafetyService,
+    poolSimulationService,
+    walletDigestService,
+    blinkActionService,
+    rateLimiter,
     tokenSafetyRouter: new TokenSafetyRouter(tokenSafetyService, rateLimiter, logger),
     poolSimulationRouter: new PoolSimulationRouter(poolSimulationService, rateLimiter, logger),
     walletDigestRouter: new WalletDigestRouter(walletDigestService, rateLimiter, logger),

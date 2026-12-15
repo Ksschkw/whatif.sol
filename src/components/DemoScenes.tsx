@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 
 /**
  * Hand-inked vector & editorial story scenes for the zero-click WhatIf.sol Demo Director.
- * Styled natively in WhatIf.sol's drafting-notebook palette (#f2f1ec, #1d1f24, #23336b, #d9381e, #2e7d4f).
+ * Every scene showcases multi-problem illustrations and cardinal-locked InkPointer callouts
+ * with open gutter geometry so arrowheads and pills never overlap card text.
  */
 
 export type StorySceneId =
@@ -15,41 +16,71 @@ export type StorySceneId =
   | "walrus_guardian"
   | "closing";
 
+const CARDINAL_ROTATE: Readonly<Record<"right" | "down" | "left" | "up", number>> = {
+  right: 0,
+  down: 90,
+  left: 180,
+  up: -90,
+};
+
 function InkPointer({
   x,
   y,
-  rotate = 0,
+  dir = "right",
   label,
   tone = "#d9381e",
 }: {
   x: number;
   y: number;
-  rotate?: number;
+  dir?: "right" | "down" | "left" | "up";
   label: string;
   tone?: string;
 }) {
+  const rot = CARDINAL_ROTATE[dir];
+  const labelW = Math.max(44, label.length * 5.8 + 12);
+  const pillPos =
+    dir === "right"
+      ? { bx: -13, by: -22 }
+      : dir === "left"
+        ? { bx: 13, by: -22 }
+        : dir === "up"
+          ? { bx: 0, by: 28 }
+          : { bx: 0, by: -30 };
+
   return (
     <g transform={`translate(${x}, ${y})`}>
-      <circle cx="0" cy="0" r="14" fill="none" stroke={tone} strokeWidth="2" strokeOpacity="0.45">
-        <animate attributeName="r" values="8;17;8" dur="1.8s" repeatCount="indefinite" />
-        <animate attributeName="stroke-opacity" values="0.7;0.1;0.7" dur="1.8s" repeatCount="indefinite" />
+      <circle cx="0" cy="0" r="12" fill="none" stroke={tone} strokeWidth="1.8" strokeOpacity="0.45">
+        <animate attributeName="r" values="7;15;7" dur="1.8s" repeatCount="indefinite" />
+        <animate attributeName="stroke-opacity" values="0.7;0.15;0.7" dur="1.8s" repeatCount="indefinite" />
       </circle>
-      <g transform={`rotate(${rotate})`}>
+      {/* Arrow stem + arrowhead pointing cleanly in cardinal `dir` with tip at (0,0) */}
+      <g transform={`rotate(${rot})`}>
+        <line x1="-26" y1="0" x2="-9" y2="0" stroke="#1d1f24" strokeWidth="2.2" strokeLinecap="round" />
         <path
-          d="M 0 0 L -18 -9 L -13 0 L -18 9 Z"
+          d="M 0 0 L -14 -7 L -10 0 L -14 7 Z"
           fill={tone}
           stroke="#1d1f24"
-          strokeWidth="1.6"
+          strokeWidth="1.5"
           strokeLinejoin="round"
         />
       </g>
-      <rect x="-54" y="-32" width="108" height="18" rx="3" fill="#fff6c7" stroke="#1d1f24" strokeWidth="1.4" />
+      {/* Upright pill label centered over shaft */}
+      <rect
+        x={pillPos.bx - labelW / 2}
+        y={pillPos.by - 9}
+        width={labelW}
+        height="18"
+        rx="3"
+        fill="#fff6c7"
+        stroke="#1d1f24"
+        strokeWidth="1.4"
+      />
       <text
-        x="0"
-        y="-20"
+        x={pillPos.bx}
+        y={pillPos.by + 2.8}
         textAnchor="middle"
         fill="#1d1f24"
-        fontSize="8.5"
+        fontSize="8"
         fontFamily="monospace"
         fontWeight="700"
       >
@@ -62,8 +93,8 @@ function InkPointer({
 function NotebookFrame({ children }: { children: ReactNode }) {
   return (
     <svg
-      viewBox="0 0 420 230"
-      className="w-full h-auto max-h-[220px] sm:max-h-[250px] rounded-[4px] border-[1.5px] border-ink bg-paper"
+      viewBox="0 0 420 245"
+      className="w-full h-auto max-h-[215px] sm:max-h-[255px] rounded-[4px] border-[1.5px] border-ink bg-paper"
       aria-hidden
     >
       <defs>
@@ -71,8 +102,8 @@ function NotebookFrame({ children }: { children: ReactNode }) {
           <path d="M 20 0 L 0 0 0 20" fill="none" stroke="rgba(35,51,107,0.12)" strokeWidth="0.8" />
         </pattern>
       </defs>
-      <rect width="420" height="230" fill="#fbfaf6" />
-      <rect width="420" height="230" fill="url(#demo-grid)" />
+      <rect width="420" height="245" fill="#fbfaf6" />
+      <rect width="420" height="245" fill="url(#demo-grid)" />
       {children}
     </svg>
   );
@@ -81,57 +112,85 @@ function NotebookFrame({ children }: { children: ReactNode }) {
 export function SceneBlindTrap() {
   return (
     <NotebookFrame>
-      {/* Left: Everyday trader looking at a phone ping */}
-      <rect x="20" y="34" width="118" height="156" rx="6" fill="#fff6c7" stroke="#1d1f24" strokeWidth="2" />
-      <text x="79" y="54" textAnchor="middle" fontSize="10" fontWeight="700" fill="#23336b">
-        GROUP CHAT LINK
-      </text>
-      <rect x="34" y="66" width="90" height="32" rx="4" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="1.5" />
-      <text x="79" y="85" textAnchor="middle" fontSize="10" fontFamily="monospace" fill="#1d1f24">
-        $MOONAPE 100x?
-      </text>
-      <circle cx="79" cy="134" r="24" fill="#23336b" opacity="0.12" />
-      <circle cx="79" cy="126" r="11" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="2" />
-      <path d="M58 164 C58 145 100 145 100 164" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="2" />
-      <text x="79" y="180" textAnchor="middle" fontSize="9.5" fill="#4a4f5a">
-        New trader: Buy?
+      <text x="210" y="21" textAnchor="middle" fontSize="10" fontWeight="700" fill="#23336b">
+        FOUR EVERYDAY SOLANA DILEMMAS — ONE PLAIN-ENGLISH ANSWER
       </text>
 
-      {/* Center dashed chaos arrow */}
-      <path d="M144 112 C164 95 174 128 194 112" fill="none" stroke="#4a4f5a" strokeWidth="2" strokeDasharray="4 4" />
-
-      {/* Right: Hidden trap behind 10 raw tabs */}
-      <rect x="204" y="24" width="194" height="178" rx="6" fill="#fbfaf6" stroke="#d9381e" strokeWidth="2.2" />
-      <rect x="218" y="38" width="166" height="22" rx="3" fill="rgba(217,56,30,0.1)" stroke="#d9381e" strokeWidth="1.2" />
-      <text x="301" y="53" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fontWeight="700" fill="#d9381e">
-        HIDDEN BEHIND RAW TABS:
+      {/* Card 1: Swap Rug & Freeze Traps */}
+      <rect x="14" y="32" width="188" height="92" rx="6" fill="#fff6c7" stroke="#d9381e" strokeWidth="1.8" />
+      <circle cx="42" cy="64" r="16" fill="rgba(217,56,30,0.12)" stroke="#d9381e" strokeWidth="1.6" />
+      <rect x="34" y="61" width="16" height="12" rx="2" fill="#fbfaf6" stroke="#d9381e" strokeWidth="1.6" />
+      <path d="M37 61 V56 C37 52 47 52 47 56 V61" fill="none" stroke="#d9381e" strokeWidth="1.8" />
+      <text x="68" y="54" fontSize="9.2" fontWeight="700" fill="#d9381e">
+        1. BLIND SWAPS &amp; RUGS
+      </text>
+      <text x="68" y="70" fontSize="8.3" fontFamily="monospace" fill="#1d1f24">
+        Hidden freeze traps
+      </text>
+      <text x="68" y="83" fontSize="8.3" fontFamily="monospace" fill="#1d1f24">
+        $6k pools = 14% slip
+      </text>
+      <rect x="24" y="96" width="168" height="19" rx="3" fill="#fbfaf6" stroke="#2e7d4f" strokeWidth="1.2" />
+      <text x="108" y="109" textAnchor="middle" fontSize="8" fontFamily="monospace" fontWeight="700" fill="#2e7d4f">
+        FIX: Pre-Swap Check + Blink
       </text>
 
-      {/* Trap bars */}
-      <rect x="220" y="72" width="162" height="24" rx="3" fill="#fff" stroke="#1d1f24" strokeWidth="1.3" />
-      <text x="230" y="88" fontSize="9.5" fontFamily="monospace" fill="#1d1f24">
-        Liquidity: $6,000 (THIN)
+      {/* Card 2: LP Impermanent Loss vs Fees */}
+      <rect x="218" y="32" width="188" height="92" rx="6" fill="#fbfaf6" stroke="#23336b" strokeWidth="1.8" />
+      <circle cx="246" cy="64" r="16" fill="rgba(46,125,79,0.12)" stroke="#2e7d4f" strokeWidth="1.6" />
+      <path d="M236 65 L256 61 M246 53 V75" stroke="#23336b" strokeWidth="1.8" strokeLinecap="round" />
+      <circle cx="238" cy="69" r="3.5" fill="#d9381e" />
+      <circle cx="254" cy="65" r="4" fill="#2e7d4f" />
+      <text x="272" y="54" fontSize="9.2" fontWeight="700" fill="#23336b">
+        2. LP vs JUST HOLDING
+      </text>
+      <text x="272" y="70" fontSize="8.3" fontFamily="monospace" fill="#1d1f24">
+        If SOL drops -35%,
+      </text>
+      <text x="272" y="83" fontSize="8.3" fontFamily="monospace" fill="#1d1f24">
+        do pool fees still win?
+      </text>
+      <rect x="228" y="96" width="168" height="19" rx="3" fill="#fff6c7" stroke="#2e7d4f" strokeWidth="1.2" />
+      <text x="312" y="109" textAnchor="middle" fontSize="8" fontFamily="monospace" fontWeight="700" fill="#2e7d4f">
+        FIX: 30d OHLCV IL vs Fees
       </text>
 
-      <rect x="220" y="102" width="162" height="24" rx="3" fill="#fff" stroke="#1d1f24" strokeWidth="1.3" />
-      <text x="230" y="118" fontSize="9.5" fontFamily="monospace" fill="#d9381e">
-        Freeze Authority: ACTIVE
+      {/* Card 3: Pay Any Token + RWA Hedges */}
+      <rect x="14" y="136" width="188" height="92" rx="6" fill="#fbfaf6" stroke="#2e7d4f" strokeWidth="1.8" />
+      <circle cx="42" cy="168" r="16" fill="rgba(35,51,107,0.1)" stroke="#23336b" strokeWidth="1.6" />
+      <circle cx="38" cy="168" r="6" fill="#fff6c7" stroke="#1d1f24" strokeWidth="1.4" />
+      <circle cx="47" cy="168" r="6" fill="rgba(46,125,79,0.28)" stroke="#2e7d4f" strokeWidth="1.4" />
+      <text x="68" y="158" fontSize="9.2" fontWeight="700" fill="#2e7d4f">
+        3. FX PAY &amp; RWA HEDGES
+      </text>
+      <text x="68" y="174" fontSize="8.3" fontFamily="monospace" fill="#1d1f24">
+        EUR / GBP / NGN -&gt; USDC
+      </text>
+      <text x="68" y="187" fontSize="8.3" fontFamily="monospace" fill="#1d1f24">
+        + T-Bill crash shields
+      </text>
+      <rect x="24" y="200" width="168" height="19" rx="3" fill="rgba(46,125,79,0.1)" stroke="#2e7d4f" strokeWidth="1.2" />
+      <text x="108" y="213" textAnchor="middle" fontSize="8" fontFamily="monospace" fontWeight="700" fill="#2e7d4f">
+        FIX: Live CoinGecko FX/RWA
       </text>
 
-      <rect x="220" y="132" width="162" height="24" rx="3" fill="#fff" stroke="#1d1f24" strokeWidth="1.3" />
-      <text x="230" y="148" fontSize="9.5" fontFamily="monospace" fill="#1d1f24">
-        Top 10 Wallets: 68%
+      {/* Card 4: Wallet Fragility & Amnesia */}
+      <rect x="218" y="136" width="188" height="92" rx="6" fill="#fff6c7" stroke="#1d1f24" strokeWidth="1.8" />
+      <circle cx="246" cy="168" r="16" fill="rgba(35,51,107,0.12)" stroke="#23336b" strokeWidth="1.6" />
+      <path d="M246 157 L256 161 V169 C256 175 246 180 246 180 C246 180 236 175 236 169 V161 Z" fill="#fbfaf6" stroke="#23336b" strokeWidth="1.6" />
+      <text x="272" y="158" fontSize="9.2" fontWeight="700" fill="#1d1f24">
+        4. WALLET RISK &amp; MEMORY
       </text>
-
-      {/* Tilted red stamp */}
-      <g transform="translate(300 180) rotate(-6)">
-        <rect x="-58" y="-12" width="116" height="22" rx="3" fill="#fbfaf6" stroke="#d9381e" strokeWidth="2" />
-        <text x="0" y="3" textAnchor="middle" fontSize="11" fontWeight="700" fontFamily="monospace" fill="#d9381e">
-          14% SLIPPAGE + RUG
-        </text>
-      </g>
-
-      <InkPointer x={188} y={208} rotate={-45} label="BLIND TRAP" tone="#d9381e" />
+      <text x="272" y="174" fontSize="8.3" fontFamily="monospace" fill="#1d1f24">
+        Survive -35% SOL drops
+      </text>
+      <text x="272" y="187" fontSize="8.3" fontFamily="monospace" fill="#1d1f24">
+        Remember personal limits
+      </text>
+      <rect x="228" y="200" width="168" height="19" rx="3" fill="#fbfaf6" stroke="#23336b" strokeWidth="1.2" />
+      <text x="312" y="213" textAnchor="middle" fontSize="8" fontFamily="monospace" fontWeight="700" fill="#23336b">
+        FIX: AI Agent + Walrus
+      </text>
     </NotebookFrame>
   );
 }
@@ -139,71 +198,75 @@ export function SceneBlindTrap() {
 export function SceneCoinGeckoEngine() {
   return (
     <NotebookFrame>
-      {/* Left inputs from CoinGecko + Solana RPC */}
       <g>
-        <rect x="18" y="28" width="132" height="36" rx="4" fill="#fff6c7" stroke="#1d1f24" strokeWidth="1.6" />
-        <text x="84" y="44" textAnchor="middle" fontSize="9" fontWeight="700" fill="#23336b">
+        <rect x="12" y="26" width="128" height="40" rx="5" fill="#fff6c7" stroke="#1d1f24" strokeWidth="1.6" />
+        <circle cx="28" cy="46" r="8" fill="#2e7d4f" opacity="0.25" stroke="#2e7d4f" strokeWidth="1.4" />
+        <text x="42" y="42" fontSize="8.5" fontWeight="700" fill="#23336b">
           COINGECKO POOLS
         </text>
-        <text x="84" y="57" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fill="#1d1f24">
-          Depth, 30d OHLCV, FX
+        <text x="42" y="55" fontSize="7.8" fontFamily="monospace" fill="#1d1f24">
+          Depth, OHLCV, FX
         </text>
 
-        <rect x="18" y="78" width="132" height="36" rx="4" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="1.6" />
-        <text x="84" y="94" textAnchor="middle" fontSize="9" fontWeight="700" fill="#23336b">
-          SOLANA MAINNET RPC
+        <rect x="12" y="79" width="128" height="40" rx="5" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="1.6" />
+        <circle cx="28" cy="99" r="8" fill="#23336b" opacity="0.2" stroke="#23336b" strokeWidth="1.4" />
+        <text x="42" y="95" fontSize="8.5" fontWeight="700" fill="#23336b">
+          SOLANA RPC NODES
         </text>
-        <text x="84" y="107" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fill="#1d1f24">
-          Mint, Freeze, Top Holders
+        <text x="42" y="108" fontSize="7.8" fontFamily="monospace" fill="#1d1f24">
+          Mint, Freeze, Top10
         </text>
 
-        <rect x="18" y="128" width="132" height="36" rx="4" fill="#fbfaf6" stroke="#2e7d4f" strokeWidth="1.6" />
-        <text x="84" y="144" textAnchor="middle" fontSize="9" fontWeight="700" fill="#2e7d4f">
-          WALRUS MEMORY RULES
+        <rect x="12" y="132" width="128" height="40" rx="5" fill="#fbfaf6" stroke="#2e7d4f" strokeWidth="1.6" />
+        <circle cx="28" cy="152" r="8" fill="#d97706" opacity="0.22" stroke="#d97706" strokeWidth="1.4" />
+        <text x="42" y="148" fontSize="8.5" fontWeight="700" fill="#2e7d4f">
+          WALRUS + AI AGENT
         </text>
-        <text x="84" y="157" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fill="#1d1f24">
-          Min $50k Depth, No Freeze
+        <text x="42" y="161" fontSize="7.8" fontFamily="monospace" fill="#1d1f24">
+          Rules + Auto-Dials
         </text>
       </g>
 
-      {/* Connecting ink lines */}
-      <path d="M150 46 H198 M150 96 H198 M150 146 H198" stroke="#23336b" strokeWidth="2" strokeDasharray="4 3" />
+      <path d="M140 46 H220 M140 99 H220 M140 152 H220" stroke="#23336b" strokeWidth="2" strokeDasharray="4 3" />
 
-      {/* Right Workbench Engine */}
-      <rect x="198" y="28" width="204" height="170" rx="6" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="2.2" />
-      <text x="300" y="48" textAnchor="middle" fontSize="11" fontWeight="700" fill="#23336b">
-        WHATIF.SOL ENGINE
+      <rect x="222" y="24" width="186" height="194" rx="7" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="2.2" />
+      <rect x="234" y="34" width="162" height="22" rx="3" fill="#23336b" />
+      <text x="315" y="49" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#fbfaf6">
+        AI AGENT + MATH ENGINE
       </text>
 
-      {/* Three drafting dials */}
-      {[235, 300, 365].map((cx, idx) => (
+      {[254, 315, 376].map((cx, idx) => (
         <g key={cx}>
-          <circle cx={cx} cy="86" r="18" fill="#f2f1ec" stroke="#1d1f24" strokeWidth="1.8" />
+          <circle cx={cx} cy="86" r="18" fill="#fff6c7" stroke="#1d1f24" strokeWidth="1.8" />
+          <path d={`M${cx - 11} 92 A 13 13 0 0 1 ${cx + 11} 92`} fill="none" stroke="#23336b" strokeWidth="1.3" />
           <line
             x1={cx}
-            y1="86"
-            x2={cx + (idx === 0 ? 10 : idx === 1 ? -11 : 6)}
-            y2={86 - (idx === 1 ? 8 : 12)}
+            y1="88"
+            x2={cx + (idx === 0 ? 10 : idx === 1 ? -11 : 7)}
+            y2={88 - (idx === 1 ? 8 : 11)}
             stroke="#d9381e"
             strokeWidth="2.2"
             strokeLinecap="round"
           />
+          <circle cx={cx} cy="88" r="2.5" fill="#1d1f24" />
         </g>
       ))}
-      <text x="300" y="120" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fill="#4a4f5a">
-        Deterministic Browser Math (Zero Guesses)
+      <text x="315" y="121" textAnchor="middle" fontSize="8.3" fontFamily="monospace" fill="#4a4f5a">
+        Deterministic Browser Math
       </text>
 
-      {/* Verdict stamps */}
-      <rect x="218" y="136" width="164" height="44" rx="4" fill="rgba(46,125,79,0.12)" stroke="#2e7d4f" strokeWidth="1.8" />
-      <text x="300" y="155" textAnchor="middle" fontSize="11" fontWeight="700" fontFamily="monospace" fill="#2e7d4f">
-        PLAIN-ENGLISH ANSWER
+      <rect x="236" y="138" width="158" height="62" rx="5" fill="rgba(46,125,79,0.12)" stroke="#2e7d4f" strokeWidth="1.8" />
+      <text x="315" y="159" textAnchor="middle" fontSize="10.2" fontWeight="700" fontFamily="monospace" fill="#2e7d4f">
+        PLAIN-ENGLISH VERDICT
       </text>
-      <text x="300" y="170" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fill="#1d1f24">
-        + Shareable Solana Blink Receipt
+      <text x="315" y="176" textAnchor="middle" fontSize="8.4" fontFamily="monospace" fill="#1d1f24">
+        Auto-sets dials &amp; runs math
+      </text>
+      <text x="315" y="191" textAnchor="middle" fontSize="8.2" fontFamily="monospace" fill="#23336b">
+        + Shareable Solana Blink
       </text>
 
-      <InkPointer x={300} y={136} rotate={90} label="REAL DATA" tone="#2e7d4f" />
+      <InkPointer x={198} y={176} dir="right" label="LIVE DATA" tone="#2e7d4f" />
     </NotebookFrame>
   );
 }
@@ -211,34 +274,39 @@ export function SceneCoinGeckoEngine() {
 export function SceneLpRace() {
   return (
     <NotebookFrame>
-      <text x="210" y="24" textAnchor="middle" fontSize="11" fontWeight="700" fill="#23336b">
-        SOL DROPS -35% IN 30 DAYS -- DOES LP STILL BEAT HOLDING?
+      <text x="210" y="22" textAnchor="middle" fontSize="10" fontWeight="700" fill="#23336b">
+        BRASS BALANCE TEST: SOL DROPS -35% OVER 30 DAYS
       </text>
 
-      {/* Left: Impermanent Loss drop */}
-      <rect x="22" y="42" width="164" height="156" rx="5" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="1.8" />
-      <text x="104" y="62" textAnchor="middle" fontSize="10" fontWeight="700" fill="#4a4f5a">
+      <line x1="210" y1="42" x2="210" y2="210" stroke="#1d1f24" strokeWidth="3" strokeLinecap="round" />
+      <path d="M174 212 H246 L236 202 H184 Z" fill="#fff6c7" stroke="#1d1f24" strokeWidth="2" />
+      <circle cx="210" cy="54" r="5.5" fill="#d97706" stroke="#1d1f24" strokeWidth="1.8" />
+      <line x1="88" y1="68" x2="332" y2="86" stroke="#1d1f24" strokeWidth="3.2" strokeLinecap="round" />
+
+      <path d="M88 68 L52 106 M88 68 L124 106" stroke="#4a4f5a" strokeWidth="1.4" />
+      <rect x="26" y="106" width="124" height="86" rx="5" fill="#fbfaf6" stroke="#d9381e" strokeWidth="1.8" />
+      <text x="88" y="124" textAnchor="middle" fontSize="9" fontWeight="700" fill="#d9381e">
         IMPERMANENT LOSS
       </text>
-      <path d="M40 90 L92 108 L138 144 L168 156" fill="none" stroke="#d9381e" strokeWidth="3" strokeLinecap="round" />
-      <text x="104" y="182" textAnchor="middle" fontSize="12" fontWeight="700" fontFamily="monospace" fill="#d9381e">
-        -2.26% (-$23 on $1k)
+      <path d="M40 136 L72 146 L104 162 L134 170" fill="none" stroke="#d9381e" strokeWidth="2.8" strokeLinecap="round" />
+      <text x="88" y="185" textAnchor="middle" fontSize="9.5" fontWeight="700" fontFamily="monospace" fill="#d9381e">
+        -2.26% (-$23)
       </text>
 
-      {/* Right: CoinGecko Volume Fees */}
-      <rect x="228" y="42" width="170" height="156" rx="5" fill="#fff6c7" stroke="#2e7d4f" strokeWidth="2" />
-      <text x="313" y="62" textAnchor="middle" fontSize="10" fontWeight="700" fill="#2e7d4f">
+      <path d="M332 86 L292 122 M332 86 L372 122" stroke="#4a4f5a" strokeWidth="1.4" />
+      <rect x="256" y="122" width="150" height="96" rx="5" fill="#fff6c7" stroke="#2e7d4f" strokeWidth="2.2" />
+      <text x="331" y="140" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#2e7d4f">
         COINGECKO POOL FEES
       </text>
-      <rect x="252" y="128" width="22" height="32" fill="#2e7d4f" opacity="0.75" />
-      <rect x="284" y="108" width="22" height="52" fill="#2e7d4f" opacity="0.85" />
-      <rect x="316" y="88" width="22" height="72" fill="#2e7d4f" />
-      <rect x="348" y="72" width="22" height="88" fill="#23336b" />
-      <text x="313" y="182" textAnchor="middle" fontSize="12" fontWeight="700" fontFamily="monospace" fill="#2e7d4f">
+      <rect x="276" y="170" width="18" height="22" rx="2" fill="#2e7d4f" opacity="0.72" />
+      <rect x="300" y="160" width="18" height="32" rx="2" fill="#2e7d4f" opacity="0.82" />
+      <rect x="324" y="150" width="18" height="42" rx="2" fill="#2e7d4f" opacity="0.92" />
+      <rect x="348" y="146" width="18" height="46" rx="2" fill="#23336b" />
+      <text x="331" y="210" textAnchor="middle" fontSize="10" fontWeight="700" fontFamily="monospace" fill="#2e7d4f">
         +$150 FEES (+$127 NET)
       </text>
 
-      <InkPointer x={346} y={76} rotate={135} label="FEES WIN" tone="#2e7d4f" />
+      <InkPointer x={238} y={162} dir="right" label="FEES WIN" tone="#2e7d4f" />
     </NotebookFrame>
   );
 }
@@ -246,45 +314,56 @@ export function SceneLpRace() {
 export function ScenePayAndRwaHedge() {
   return (
     <NotebookFrame>
-      {/* Left: Pay With Any Token in Merchant Local Currency */}
-      <rect x="20" y="28" width="180" height="174" rx="5" fill="#fff6c7" stroke="#1d1f24" strokeWidth="2" />
-      <text x="110" y="48" textAnchor="middle" fontSize="10" fontWeight="700" fill="#23336b">
+      <rect x="12" y="24" width="154" height="196" rx="6" fill="#fff6c7" stroke="#1d1f24" strokeWidth="2" />
+      <text x="89" y="45" textAnchor="middle" fontSize="9.2" fontWeight="700" fill="#23336b">
         PAY ANY TOKEN -&gt; USDC
       </text>
-      <rect x="34" y="62" width="152" height="30" rx="4" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="1.4" />
-      <text x="110" y="81" textAnchor="middle" fontSize="10" fontFamily="monospace" fill="#1d1f24">
-        Merchant Bill: EUR 120.00
+      {["EUR", "GBP", "NGN", "MYR"].map((code, idx) => (
+        <g key={code} transform={`translate(${32 + idx * 38}, 64)`}>
+          <circle cx="0" cy="0" r="13" fill="#fbfaf6" stroke="#23336b" strokeWidth="1.4" />
+          <text x="0" y="3" textAnchor="middle" fontSize="7.5" fontFamily="monospace" fontWeight="700" fill="#23336b">
+            {code}
+          </text>
+        </g>
+      ))}
+      <rect x="22" y="86" width="134" height="28" rx="4" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="1.4" />
+      <text x="89" y="104" textAnchor="middle" fontSize="9.2" fontFamily="monospace" fill="#1d1f24">
+        Cafe Bill: EUR 120.00
       </text>
-      <text x="110" y="112" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill="#23336b">
-        CoinGecko FX: 1 EUR = $1.074
+      <text x="89" y="130" textAnchor="middle" fontSize="8.3" fontFamily="monospace" fill="#23336b">
+        FX: 1 EUR = $1.074 USD
       </text>
-      <rect x="34" y="126" width="152" height="34" rx="4" fill="rgba(46,125,79,0.14)" stroke="#2e7d4f" strokeWidth="1.6" />
-      <text x="110" y="147" textAnchor="middle" fontSize="10" fontFamily="monospace" fontWeight="700" fill="#2e7d4f">
+      <rect x="22" y="142" width="134" height="36" rx="4" fill="rgba(46,125,79,0.16)" stroke="#2e7d4f" strokeWidth="1.7" />
+      <text x="89" y="164" textAnchor="middle" fontSize="9.2" fontFamily="monospace" fontWeight="700" fill="#2e7d4f">
         Settles ~$128.88 USDC
       </text>
-      <text x="110" y="184" textAnchor="middle" fontSize="8.5" fill="#4a4f5a">
-        EUR, GBP, CAD, AUD, MYR, NGN, PHP
+      <text x="89" y="200" textAnchor="middle" fontSize="7.6" fill="#4a4f5a">
+        Checks token pool liquidity first
       </text>
 
-      {/* Right: Tokenized Stocks / RWA Hedge */}
-      <rect x="218" y="28" width="182" height="174" rx="5" fill="#fbfaf6" stroke="#23336b" strokeWidth="2" />
-      <text x="309" y="48" textAnchor="middle" fontSize="10" fontWeight="700" fill="#23336b">
+      <rect x="246" y="24" width="162" height="196" rx="6" fill="#fbfaf6" stroke="#23336b" strokeWidth="2" />
+      <text x="327" y="45" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#23336b">
         RWA HEDGE SHIELD
       </text>
-      <rect x="234" y="66" width="150" height="44" rx="4" fill="#f2f1ec" stroke="#1d1f24" strokeWidth="1.3" />
-      <text x="309" y="84" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill="#1d1f24">
-        Crypto -35% Shock
+      <path
+        d="M327 56 L362 66 V92 C362 110 327 122 327 122 C327 122 292 110 292 92 V66 Z"
+        fill="rgba(46,125,79,0.12)"
+        stroke="#2e7d4f"
+        strokeWidth="2"
+      />
+      <text x="327" y="84" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#1d1f24">
+        50% T-BILLS
       </text>
-      <text x="309" y="100" textAnchor="middle" fontSize="9.5" fontFamily="monospace" fill="#2e7d4f">
-        vs Tokenized T-Bill / Stock
+      <text x="327" y="99" textAnchor="middle" fontSize="8.2" fontFamily="monospace" fill="#2e7d4f">
+        &amp; STOCKS
       </text>
-      <path d="M242 152 L286 146 L332 138 L374 128" fill="none" stroke="#2e7d4f" strokeWidth="2.8" />
-      <path d="M242 152 L286 162 L332 174 L374 182" fill="none" stroke="#d9381e" strokeWidth="2.2" strokeDasharray="4 3" />
-      <text x="309" y="192" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fill="#4a4f5a">
+      <path d="M262 162 L302 154 L344 146 L388 134" fill="none" stroke="#2e7d4f" strokeWidth="2.8" strokeLinecap="round" />
+      <path d="M262 162 L302 172 L344 184 L388 192" fill="none" stroke="#d9381e" strokeWidth="2.2" strokeDasharray="4 3" />
+      <text x="327" y="210" textAnchor="middle" fontSize="8" fontFamily="monospace" fill="#4a4f5a">
         Live CoinGecko /rwas/markets
       </text>
 
-      <InkPointer x={182} y={76} rotate={180} label="LIVE FX" tone="#23336b" />
+      <InkPointer x={182} y={160} dir="left" label="LIVE FX" tone="#23336b" />
     </NotebookFrame>
   );
 }
@@ -292,75 +371,90 @@ export function ScenePayAndRwaHedge() {
 export function SceneWalrusGuardian() {
   return (
     <NotebookFrame>
-      <rect x="20" y="24" width="380" height="182" rx="6" fill="#fbfaf6" stroke="#1d1f24" strokeWidth="2" />
-      <text x="210" y="46" textAnchor="middle" fontSize="11" fontWeight="700" fill="#23336b">
-        PHANTOM WALLET + CROSS-SESSION WALRUS MEMORY
+      <text x="210" y="23" textAnchor="middle" fontSize="10" fontWeight="700" fill="#23336b">
+        PHANTOM WALLET EXPOSURE + CROSS-SESSION WALRUS VAULT
       </text>
 
-      {/* Left: Wallet breakdown */}
-      <rect x="34" y="64" width="166" height="122" rx="4" fill="#f2f1ec" stroke="#1d1f24" strokeWidth="1.5" />
-      <text x="117" y="84" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#1d1f24">
-        LIVE WALLET BREAKDOWN
+      <rect x="12" y="38" width="148" height="184" rx="6" fill="#f2f1ec" stroke="#1d1f24" strokeWidth="1.8" />
+      <text x="86" y="58" textAnchor="middle" fontSize="9" fontWeight="700" fill="#1d1f24">
+        WALLET MIX ($2,500)
       </text>
-      <rect x="46" y="96" width="142" height="16" rx="2" fill="#2e7d4f" opacity="0.22" />
-      <text x="52" y="108" fontSize="8.5" fontFamily="monospace" fill="#1d1f24">
-        USDC Stable Reserve: 30%
+      <circle cx="86" cy="96" r="24" fill="none" stroke="#d9381e" strokeWidth="9" strokeDasharray="38 113" />
+      <circle cx="86" cy="96" r="24" fill="none" stroke="#23336b" strokeWidth="9" strokeDasharray="68 151" strokeDashoffset="-38" />
+      <circle cx="86" cy="96" r="24" fill="none" stroke="#2e7d4f" strokeWidth="9" strokeDasharray="45 151" strokeDashoffset="-106" />
+      <text x="86" y="94" textAnchor="middle" fontSize="8" fontFamily="monospace" fontWeight="700" fill="#1d1f24">
+        30%
       </text>
-      <rect x="46" y="118" width="142" height="16" rx="2" fill="#23336b" opacity="0.2" />
-      <text x="52" y="130" fontSize="8.5" fontFamily="monospace" fill="#1d1f24">
-        SOL Core Exposure: 45%
-      </text>
-      <rect x="46" y="140" width="142" height="16" rx="2" fill="#d9381e" opacity="0.18" />
-      <text x="52" y="152" fontSize="8.5" fontFamily="monospace" fill="#1d1f24">
-        Long-Tail Tokens: 25%
-      </text>
-      <text x="117" y="176" textAnchor="middle" fontSize="8.5" fontFamily="monospace" fill="#2e7d4f">
-        Survives -35% Shock Above Floor
+      <text x="86" y="103" textAnchor="middle" fontSize="7" fontFamily="monospace" fontWeight="700" fill="#2e7d4f">
+        USDC
       </text>
 
-      {/* Right: Walrus Memory rules synced */}
-      <rect x="216" y="64" width="170" height="122" rx="4" fill="#fff6c7" stroke="#23336b" strokeWidth="1.8" />
-      <text x="301" y="84" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#23336b">
-        RECALLED EVERY SESSION
+      <text x="22" y="144" fontSize="8" fontFamily="monospace" fill="#2e7d4f">
+        ● USDC Reserve: 30%
       </text>
-      <text x="228" y="108" fontSize="9" fontFamily="monospace" fill="#2e7d4f">
-        [RULE] Min $50k Liquidity
+      <text x="22" y="160" fontSize="8" fontFamily="monospace" fill="#23336b">
+        ● SOL Core: 45%
       </text>
-      <text x="228" y="128" fontSize="9" fontFamily="monospace" fill="#2e7d4f">
-        [RULE] Freeze Must Be Off
+      <text x="22" y="176" fontSize="8" fontFamily="monospace" fill="#d9381e">
+        ● Long-Tail: 25%
       </text>
-      <text x="228" y="148" fontSize="9" fontFamily="monospace" fill="#23336b">
-        [BEST] SOL/USDC +$127 Net
-      </text>
-      <text x="301" y="176" textAnchor="middle" fontSize="8.5" fill="#4a4f5a">
-        Synced across phone &amp; laptop
+      <text x="86" y="205" textAnchor="middle" fontSize="8.2" fontWeight="700" fontFamily="monospace" fill="#2e7d4f">
+        Floor $1,800 Held
       </text>
 
-      <InkPointer x={216} y={108} rotate={0} label="SAVED RULES" tone="#23336b" />
+      <rect x="238" y="38" width="170" height="184" rx="6" fill="#fff6c7" stroke="#23336b" strokeWidth="2" />
+      <text x="323" y="58" textAnchor="middle" fontSize="9.2" fontWeight="700" fill="#23336b">
+        WALRUS SAFETY LEDGER
+      </text>
+      <circle cx="323" cy="84" r="13" fill="#23336b" opacity="0.12" stroke="#23336b" strokeWidth="1.4" />
+      <circle cx="323" cy="81" r="3.5" fill="#23336b" />
+      <path d="M320 90 L323 82 L326 90 Z" fill="#23336b" />
+
+      <text x="250" y="118" fontSize="8.5" fontFamily="monospace" fill="#2e7d4f">
+        [RULE] Min $50k Depth
+      </text>
+      <text x="250" y="140" fontSize="8.5" fontFamily="monospace" fill="#2e7d4f">
+        [RULE] Freeze Off
+      </text>
+      <text x="250" y="162" fontSize="8.5" fontFamily="monospace" fill="#23336b">
+        [WIN] SOL/USDC +$127
+      </text>
+      <text x="323" y="205" textAnchor="middle" fontSize="8.2" fill="#4a4f5a">
+        Recalled across every device
+      </text>
+
+      <InkPointer x={218} y={128} dir="right" label="SYNCED" tone="#23336b" />
     </NotebookFrame>
   );
 }
 
 export function SceneClosingSummary() {
   const pillars = [
-    { tag: "COINGECKO API", text: "Live pool depth, 30d OHLCV, token search, fiat FX & RWAs", tone: "border-green text-green bg-green/10" },
-    { tag: "SOLANA NATIVE", text: "Mainnet RPC authority checks, Phantom connect & Blinks", tone: "border-navy text-navy bg-navy-soft" },
+    { tag: "COINGECKO API", text: "Live pools, 30d OHLCV, token search, fiat FX & RWAs", tone: "border-green text-green bg-green/10" },
+    { tag: "AI AGENT AUTOPILOT", text: "Natural-language checks drive real dials, math & rules", tone: "border-navy text-navy bg-navy-soft" },
     { tag: "ZERO-HALLUCINATION", text: "Deterministic sandboxed math separated from AI chat", tone: "border-red text-red bg-red/10" },
-    { tag: "WALRUS MEMORY", text: "Personal safety limits & past test wins remembered", tone: "border-ink text-ink bg-note" },
+    { tag: "SOLANA + WALRUS", text: "Mainnet RPC checks, Phantom connect, Blinks & memory", tone: "border-ink text-ink bg-note" },
+  ];
+
+  const gallery = [
+    { src: "/brand/whatif-logo.jpg", caption: "WhatIf.sol", tilt: "-rotate-[1.2deg]" },
+    { src: "/demo/rug-detective.jpg", caption: "Rug Detective", tilt: "rotate-[1deg]" },
+    { src: "/demo/gecko-guide.jpg", caption: "CoinGecko Guide", tilt: "-rotate-[0.8deg]" },
   ];
 
   return (
     <div className="w-full flex flex-col gap-3">
-      <div className="flex items-center gap-3">
-        <img
-          src="/brand/whatif-logo.jpg"
-          alt="WhatIf.sol"
-          className="w-12 h-12 rounded-[4px] border-[1.5px] border-ink shrink-0 object-cover"
-        />
-        <div>
-          <h4 className="hand text-2xl sm:text-3xl text-ink leading-none">WhatIf.sol</h4>
-          <p className="text-[12.5px] text-ink-2 mt-1">Plain-English Solana decisions before you spend a cent.</p>
-        </div>
+      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+        {gallery.map((art) => (
+          <div key={art.caption} className={`sheet ink-box-soft p-1.5 flex flex-col items-center ${art.tilt}`}>
+            <img
+              src={art.src}
+              alt={art.caption}
+              className="w-full aspect-square max-h-[86px] sm:max-h-[108px] rounded-[3px] border border-ink/30 object-cover"
+            />
+            <span className="hand text-[12px] sm:text-[13px] text-ink mt-1">{art.caption}</span>
+          </div>
+        ))}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {pillars.map((p) => (

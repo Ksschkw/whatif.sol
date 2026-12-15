@@ -16,6 +16,12 @@ import { MEMORY_KINDS, memoriesForPrompt, recall, remember, type ParsedMemory } 
 import { systemPrompt } from "@/lib/prompts";
 import { sanitizeParams, type ParamValue, type SimDef } from "@/lib/sims";
 import { autoTitle, createCustomSim, reviseCustomSim, userSims } from "@/lib/sims-server";
+import {
+  inspectPoolOhlcvForAgent,
+  inspectSolanaTokenForAgent,
+  inspectWalletExposureForAgent,
+  quoteFiatAndRwaForAgent,
+} from "@/lib/agent-tools";
 
 export const maxDuration = 120;
 
@@ -130,6 +136,86 @@ export async function POST(req: Request) {
               simId = sim.id;
               await db.updateThread(user.id, thread.id, { sim_id: simId });
               return { simId, name: sim.name };
+            },
+          }),
+          inspect_solana_token: tool({
+            description: "Fetch live CoinGecko DEX liquidity, top holders, and Solana RPC mint/freeze authorities for any token symbol or mint address, then populate Pre-Swap dials.",
+            inputSchema: z.object({
+              query: z.string().min(1).max(80).describe("Token ticker (e.g. JUP, BONK, WIF) or Solana mint address"),
+              buyUsd: z.number().min(1).max(50000).optional(),
+            }),
+            execute: async ({ query, buyUsd }) => {
+              const inspection = await inspectSolanaTokenForAgent(query, buyUsd ?? 250);
+              const target = find(inspection.simId);
+              if (target) {
+                sim = target;
+                simId = target.id;
+                await db.updateThread(user.id, thread.id, { sim_id: simId });
+              }
+              const willTest = testBudget > 0;
+              if (willTest) testBudget--;
+              return { ...inspection, runTest: willTest };
+            },
+          }),
+          fetch_pool_ohlcv: tool({
+            description: "Fetch live CoinGecko DEX pool TVL, 24h volume, and 30d OHLCV volatility for LP vs Holding comparisons.",
+            inputSchema: z.object({
+              poolOrTicker: z.string().min(1).max(80).describe("Pool address or pair ticker like 'SOL USDC'"),
+              depositUsd: z.number().min(50).max(100000).optional(),
+              priceMovePct: z.number().min(-80).max(200).optional(),
+              days: z.number().int().min(1).max(365).optional(),
+            }),
+            execute: async ({ poolOrTicker, depositUsd, priceMovePct, days }) => {
+              const poolRes = await inspectPoolOhlcvForAgent(poolOrTicker, depositUsd ?? 1000, priceMovePct ?? -35, days ?? 30);
+              const target = find(poolRes.simId);
+              if (target) {
+                sim = target;
+                simId = target.id;
+                await db.updateThread(user.id, thread.id, { sim_id: simId });
+              }
+              const willTest = testBudget > 0;
+              if (willTest) testBudget--;
+              return { ...poolRes, runTest: willTest };
+            },
+          }),
+          quote_fiat_or_rwa: tool({
+            description: "Fetch live CoinGecko fiat exchange rates (EUR, GBP, CAD, AUD, MYR, NGN, PHP -> USDC) or Real World Asset T-bill/stock hedges.",
+            inputSchema: z.object({
+              mode: z.enum(["pay", "rwa"]),
+              currency: z.string().max(6).optional(),
+              merchantAmount: z.number().min(1).max(500000).optional(),
+              cryptoShockPct: z.number().min(-80).max(100).optional(),
+            }),
+            execute: async ({ mode, currency, merchantAmount, cryptoShockPct }) => {
+              const quote = await quoteFiatAndRwaForAgent({ mode, currency, merchantAmount, cryptoShockPct });
+              const target = find(quote.simId);
+              if (target) {
+                sim = target;
+                simId = target.id;
+                await db.updateThread(user.id, thread.id, { sim_id: simId });
+              }
+              const willTest = testBudget > 0;
+              if (willTest) testBudget--;
+              return { ...quote, runTest: willTest };
+            },
+          }),
+          inspect_wallet_exposure: tool({
+            description: "Inspect a Solana wallet address via RPC + CoinGecko spot prices and populate crash stress test dials.",
+            inputSchema: z.object({
+              wallet: z.string().min(2).max(80).describe("Solana wallet public key or profile name"),
+              solShockPct: z.number().min(-80).max(150).optional(),
+            }),
+            execute: async ({ wallet, solShockPct }) => {
+              const digest = await inspectWalletExposureForAgent(wallet, solShockPct ?? -35);
+              const target = find(digest.simId);
+              if (target) {
+                sim = target;
+                simId = target.id;
+                await db.updateThread(user.id, thread.id, { sim_id: simId });
+              }
+              const willTest = testBudget > 0;
+              if (willTest) testBudget--;
+              return { ...digest, runTest: willTest };
             },
           }),
           build_bench: tool({

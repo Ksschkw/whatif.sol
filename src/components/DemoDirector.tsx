@@ -28,10 +28,10 @@ interface DemoStep {
 const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act1-story-trap",
-    actLabel: "ACT 1 · THE PROBLEM",
-    badge: "WHY USERS GET BURNED",
-    title: "A GROUP-CHAT TOKEN LINK",
-    caption: "Ten raw explorer tabs still miss hidden freeze traps.",
+    actLabel: "ACT 1 · EVERYDAY GAPS",
+    badge: "4 REAL SOLANA PROBLEMS",
+    title: "BEYOND JUST MEME RUGS",
+    caption: "Swaps hide freeze traps, LPs lose to impermanent loss, FX fees blur, and crashes blindside wallets.",
     durationMs: 9000,
     kind: "story",
     storyScene: "blind_trap",
@@ -40,11 +40,11 @@ const DEMO_STEPS: readonly DemoStep[] = [
   },
   {
     id: "act1-spot-thin",
-    actLabel: "ACT 1 · THE PROBLEM",
+    actLabel: "ACT 1 · EVERYDAY GAPS",
     badge: "THIN POOL + FREEZE",
     title: "BEFORE YOU SPEND $500",
     caption: "$500 into a $6k pool with active freeze triggers ~14% slippage.",
-    durationMs: 10000,
+    durationMs: 9000,
     kind: "spotlight",
     targetSelector: '[data-demo="live-bar"]',
     simId: "solana_preswap",
@@ -61,11 +61,11 @@ const DEMO_STEPS: readonly DemoStep[] = [
   },
   {
     id: "act1-spot-rug-stamp",
-    actLabel: "ACT 1 · THE PROBLEM",
+    actLabel: "ACT 1 · EVERYDAY GAPS",
     badge: "HIGH RUG RISK CAUGHT",
     title: "THE BIG RED TEST",
     caption: "WhatIf.sol flags Freeze Authority active before you lose a cent.",
-    durationMs: 9000,
+    durationMs: 8000,
     kind: "spotlight",
     targetSelector: '[data-tour="run"]',
     simId: "solana_preswap",
@@ -75,9 +75,9 @@ const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act2-story-engine",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "POWERED BY COINGECKO API",
+    badge: "COINGECKO + AI AGENT",
     title: "COINGECKO DATA, ZERO GUESSES",
-    caption: "Live CoinGecko pools and Solana RPC feed deterministic browser math.",
+    caption: "Autonomous AI tools pull live CoinGecko pools and Solana RPC into deterministic browser math.",
     durationMs: 9000,
     kind: "story",
     storyScene: "coingecko_engine",
@@ -90,7 +90,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     badge: "SAFE TO SWAP",
     title: "SEARCH BY NAME OR CLICK JUP",
     caption: "Jupiter passes with $450k depth and revoked mint/freeze authority.",
-    durationMs: 12000,
+    durationMs: 10000,
     kind: "spotlight",
     targetSelector: '[data-demo="sample-jup"]',
     simId: "solana_preswap",
@@ -111,12 +111,28 @@ const DEMO_STEPS: readonly DemoStep[] = [
     },
   },
   {
+    id: "act2-spot-agent",
+    actLabel: "ACT 2 · WHATIF.SOL",
+    badge: "AI AGENT AUTOPILOT",
+    title: "ASK IN PLAIN ENGLISH",
+    caption: "The agent calls live CoinGecko + Solana RPC tools, sets dials, runs math & saves limits.",
+    durationMs: 10000,
+    kind: "spotlight",
+    targetSelector: '[data-tour="chat"]',
+    simId: "solana_preswap",
+    mobileTab: "chat",
+    chatCallout: {
+      ask: "Agent, inspect $JUP & check my $50k limit.",
+      reply: "Verified $450k depth & revoked authorities on Solana RPC; matched Walrus rules.",
+    },
+  },
+  {
     id: "act2-spot-blink",
     actLabel: "ACT 2 · WHATIF.SOL",
     badge: "SOLANA ACTION BLINK",
     title: "SHARE & SIGN ONCHAIN RECEIPTS",
     caption: "Copy /api/actions/token-check so anyone can verify and sign.",
-    durationMs: 10000,
+    durationMs: 9000,
     kind: "spotlight",
     targetSelector: '[data-demo="copy-blink-btn"]',
     simId: "solana_preswap",
@@ -139,7 +155,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     badge: "+$127 NET AHEAD",
     title: "SOL DROPS -35% OVER 30 DAYS",
     caption: "Projected +$150 trading fees beat -2.26% impermanent loss here.",
-    durationMs: 13000,
+    durationMs: 12000,
     kind: "spotlight",
     targetSelector: '[data-tour="bench"]',
     simId: "solana_lp",
@@ -175,7 +191,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     badge: "LIVE COINGECKO FX",
     title: "EUR 120 CHECKOUT -> USDC",
     caption: "Verifies token pool liquidity and converts live via /simple/price.",
-    durationMs: 14000,
+    durationMs: 12000,
     kind: "spotlight",
     targetSelector: '[data-demo="live-rwa-btn"]',
     simId: "solana_rwa",
@@ -196,9 +212,10 @@ const DEMO_STEPS: readonly DemoStep[] = [
     badge: "PHANTOM + WALRUS MEMORY",
     title: "RULES THAT FOLLOW EVERYWHERE",
     caption: "Connect your wallet and store safety limits across sessions.",
-    durationMs: 9000,
+    durationMs: 8000,
     kind: "story",
     storyScene: "walrus_guardian",
+    editorialImage: "/brand/whatif-logo.jpg",
     simId: "solana_wallet",
   },
   {
@@ -207,7 +224,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     badge: "WALLET STRESS TEST",
     title: "STRESS-TEST REAL HOLDINGS",
     caption: "See if your portfolio stays above your comfort floor in a crash.",
-    durationMs: 13000,
+    durationMs: 12000,
     kind: "spotlight",
     targetSelector: '[data-tour="bench"]',
     simId: "solana_wallet",
@@ -240,10 +257,10 @@ const DEMO_STEPS: readonly DemoStep[] = [
   },
   {
     id: "act2-closing",
-    actLabel: "CLOSING SUMMARY",
-    badge: "READY FOR JUDGES",
+    actLabel: "EVERYDAY SOLANA SAFETY",
+    badge: "TRY IT LIVE",
     title: "WHATIF.SOL",
-    caption: "Try live search, pre-swap checks, Blinks, LP sims & Walrus Memory.",
+    caption: "Try live token search, AI agent checks, Blinks, LPs & Walrus Memory.",
     durationMs: 15000,
     kind: "story",
     storyScene: "closing",
@@ -538,28 +555,36 @@ export default function DemoDirector({
       {currentStep.kind === "story" && currentStep.storyScene && (
         <div className="fixed inset-0 z-[910] bg-ink/70 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6 pointer-events-auto">
           <div className="w-full max-w-2xl sheet ink-box p-4 sm:p-6 flex flex-col gap-3 max-h-[92dvh] overflow-y-auto pb-tour-card">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-dashed border-ink/30 pb-2">
-              <div className="flex items-center gap-2">
+            <div className="flex items-start justify-between gap-2 border-b border-dashed border-ink/30 pb-2">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
                 <span className="mono text-[10px] font-bold px-2 py-0.5 rounded bg-navy text-sheet">
                   {currentStep.actLabel}
                 </span>
                 <span className="stamp text-[10.5px] text-red">{currentStep.badge}</span>
+                <span className="mono text-[10px] text-ink-3">
+                  {stepIndex + 1}/{DEMO_STEPS.length}
+                </span>
               </div>
-              <span className="mono text-[10.5px] text-ink-3">
-                Scene {stepIndex + 1} / {DEMO_STEPS.length}
-              </span>
+              <button
+                onClick={onClose}
+                className="w-7 h-7 flex items-center justify-center rounded border border-ink/30 hover:bg-note text-ink shrink-0 font-bold text-[13px]"
+                title="Close demo (Esc)"
+                aria-label="Close demo"
+              >
+                ✕
+              </button>
             </div>
 
             <div className="flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <h3 className="hand text-2xl sm:text-3xl text-ink leading-tight">{currentStep.title}</h3>
-                <p className="text-[14px] sm:text-[15.5px] text-ink-2 mt-1 leading-snug">{currentStep.caption}</p>
+                <p className="text-[13.5px] sm:text-[15.5px] text-ink-2 mt-1 leading-snug">{currentStep.caption}</p>
               </div>
               {currentStep.editorialImage && (
                 <img
                   src={currentStep.editorialImage}
                   alt={currentStep.title}
-                  className="hidden sm:block w-16 h-16 rounded-[4px] border border-ink/35 object-cover shrink-0"
+                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-[4px] border-[1.5px] border-ink/50 object-cover shrink-0 shadow-[2px_2px_0_var(--shadow)] rotate-[1.2deg]"
                 />
               )}
             </div>
@@ -572,10 +597,11 @@ export default function DemoDirector({
                   {[
                     { label: "Act 1", idx: 0 },
                     { label: "Pre-Swap", idx: 3 },
-                    { label: "LP vs Hold", idx: 6 },
-                    { label: "Pay/RWA", idx: 8 },
-                    { label: "Memory", idx: 10 },
-                    { label: "Summary", idx: 13 },
+                    { label: "AI Agent", idx: 5 },
+                    { label: "LP vs Hold", idx: 7 },
+                    { label: "Pay/RWA", idx: 9 },
+                    { label: "Memory", idx: 11 },
+                    { label: "Summary", idx: 14 },
                   ].map((pill) => (
                     <button
                       key={pill.label}
@@ -655,10 +681,20 @@ export default function DemoDirector({
             }}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="mono text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-navy text-sheet">
-                {currentStep.actLabel}
-              </span>
-              <span className="stamp text-[10px] text-green">{currentStep.badge}</span>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="mono text-[9.5px] font-bold px-1.5 py-0.5 rounded bg-navy text-sheet truncate">
+                  {currentStep.actLabel}
+                </span>
+                <span className="stamp text-[9.5px] text-green shrink-0">{currentStep.badge}</span>
+              </div>
+              <button
+                onClick={onClose}
+                className="w-6 h-6 flex items-center justify-center rounded border border-ink/25 hover:bg-note text-ink shrink-0 text-[12px] font-bold"
+                title="Close demo (Esc)"
+                aria-label="Close demo"
+              >
+                ✕
+              </button>
             </div>
 
             <div>

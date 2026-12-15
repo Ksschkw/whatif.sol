@@ -1,8 +1,8 @@
 "use client";
 
 import type { UIMessage } from "ai";
-import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DEMO_MEMORIES, DEMO_MESSAGES_BY_THREAD, DEMO_THREADS } from "@/lib/demo-workspace";
 import type { SimResult } from "@/lib/protocol";
 import { buildSimDoc } from "@/lib/sim-doc";
 import { CATEGORIES, SIMS, defaultParams, getSim, registerCustomSims, sanitizeParams, type ParamValue, type SimCategory, type SimDef, type SimPreset } from "@/lib/sims";
@@ -205,41 +205,20 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
   const [me, setMe] = useState<Me | null>(() =>
     sandbox
       ? {
-          user: { id: "guest-sandbox", username: "guest" },
-          memory: { mode: "mock", namespace: "whatif-guest" },
-          model: "WhatIf.sol Sandbox",
+          user: { id: "demo-kossy", username: "kossy.sol" },
+          memory: { mode: "shared", namespace: "whatif-kossy-sol" },
+          model: "WhatIf.sol Agent + CoinGecko",
         }
       : null,
   );
   const [threads, setThreads] = useState<ThreadRow[]>(() =>
-    sandbox
-      ? [
-          {
-            id: "sandbox-preswap",
-            title: "Pre-Swap Safety Check",
-            sim_id: SIMS[0].id,
-            memory_on: true,
-            updated_at: "2026-12-15T00:00:00Z",
-          },
-        ]
-      : [],
+    sandbox ? DEMO_THREADS.map((t) => ({ ...t })) : [],
   );
   const [active, setActive] = useState<{ id: string; messages: UIMessage[] } | null>(() =>
     sandbox
       ? {
-          id: "sandbox-preswap",
-          messages: [
-            {
-              id: "sandbox-welcome",
-              role: "assistant",
-              parts: [
-                {
-                  type: "text",
-                  text: "Welcome to WhatIf.sol! Search any Solana token above (like bonk or jup), try a scenario, and press the red button -- zero sign-up needed.",
-                },
-              ],
-            },
-          ],
+          id: DEMO_THREADS[0].id,
+          messages: DEMO_MESSAGES_BY_THREAD[DEMO_THREADS[0].id] ?? [],
         }
       : null,
   );
@@ -249,8 +228,12 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
   const [runSignal, setRunSignal] = useState(0);
   const [memoryOn, setMemoryOn] = useState(true);
   const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [memories, setMemories] = useState<MemRow[]>([]);
-  const [walrusCount, setWalrusCount] = useState<number | null>(null);
+  const [memories, setMemories] = useState<MemRow[]>(() =>
+    sandbox
+      ? DEMO_MEMORIES.map((m) => ({ ...m, source: "walrus" }))
+      : [],
+  );
+  const [walrusCount, setWalrusCount] = useState<number | null>(() => (sandbox ? DEMO_MEMORIES.length : null));
   const [picker, setPicker] = useState(false);
   const [loading, setLoading] = useState<string | null>(sandbox ? null : "Opening your notebook…");
   const [settings, setSettings] = useState<SettingsTab | null>(null);
@@ -263,6 +246,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
   const [simBusy, setSimBusy] = useState<string | null>(null);
   const [tour, setTour] = useState(false);
   const [showDemo, setShowDemo] = useState(Boolean(autoDemo));
+  const [navStack, setNavStack] = useState<Array<{ simId: string; mobileTab: "chat" | "bench" }>>([]);
   const chatApi = useRef<ChatApi | null>(null);
   const pendingTests = useRef<{ text: string; body: ChatBody }[]>([]);
   const booted = useRef(false);
@@ -413,7 +397,15 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
   async function openThread(id: string) {
     if (sandbox) {
       const target = threads.find((t) => t.id === id);
-      if (target) switchBench(target.sim_id);
+      const messages = DEMO_MESSAGES_BY_THREAD[id] ?? [];
+      if (target) {
+        setNavStack((prev) => [...prev.slice(-9), { simId, mobileTab }]);
+        const resolved = dialsFromMessages(target.sim_id, messages);
+        setSimId(resolved.simId);
+        setDials(resolved.dials);
+        setActive({ id, messages });
+        if (resolved.simId.startsWith("solana_")) setMobileTab("bench");
+      }
       setDrawer(false);
       return;
     }
@@ -436,6 +428,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
   async function newSheet(nextSim: string) {
     setPicker(false);
     setDrawer(false);
+    setNavStack((prev) => [...prev.slice(-9), { simId, mobileTab }]);
     if (sandbox) {
       const s = getSim(nextSim) ?? SIMS[0];
       const nextId = `sandbox-${nextSim}-${Date.now()}`;
@@ -510,8 +503,50 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
   function switchBench(next: string) {
     const s = getSim(next);
     if (!s) return;
+    if (next !== simId) {
+      setNavStack((prev) => [...prev.slice(-9), { simId, mobileTab }]);
+    }
     setSimId(next);
     setDials(defaultParams(s.params));
+  }
+
+  function handleBack() {
+    if (showDemo) {
+      setShowDemo(false);
+      return;
+    }
+    if (picker) {
+      setPicker(false);
+      return;
+    }
+    if (settings) {
+      setSettings(null);
+      return;
+    }
+    if (tour) {
+      setTour(false);
+      return;
+    }
+    if (drawer) {
+      setDrawer(false);
+      return;
+    }
+    if (navStack.length > 0) {
+      const prev = navStack[navStack.length - 1];
+      setNavStack((list) => list.slice(0, -1));
+      const target = getSim(prev.simId) ?? SIMS[0];
+      setSimId(target.id);
+      setDials(defaultParams(target.params));
+      setMobileTab(prev.mobileTab);
+      return;
+    }
+    if (typeof window !== "undefined") {
+      if (window.history.length > 1 && document.referrer && document.referrer.startsWith(window.location.origin)) {
+        window.history.back();
+        return;
+      }
+      window.location.assign(sandbox ? "/" : "/welcome");
+    }
   }
 
   // ---------------------------------------------------------------- test results -> memory -> chat
@@ -568,29 +603,29 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
   return (
     <div className="graph-paper h-dvh w-full overflow-hidden flex flex-col">
       <SketchDefs />
-      {/* top bar: stays compact and crisp on 390px mobile */}
-      <header className="sheet border-b-[1.5px] border-ink flex items-center gap-1.5 sm:gap-3 px-2 sm:px-3 h-14 shrink-0 relative z-20">
+      {/* top bar: universal Back button + compact single-line mobile header */}
+      <header className="sheet border-b-[1.5px] border-ink flex items-center gap-1.5 sm:gap-2.5 px-2 sm:px-3 h-14 shrink-0 relative z-20">
+        <button
+          onClick={handleBack}
+          className="btn-ink h-8 px-2 text-[12.5px] flex items-center gap-1 shrink-0"
+          title={navStack.length > 0 ? "Go back to previous view" : "Back to home / previous page"}
+          aria-label="Go back"
+        >
+          <span>←</span>
+          <span className="hidden sm:inline">Back</span>
+        </button>
         <button data-tour="menu" className="lg:hidden btn-ink w-8 h-8 flex items-center justify-center shrink-0" onClick={() => setDrawer(!drawer)} aria-label="Menu">
           <Icon name="bars" />
         </button>
         <button onClick={() => setSettings("about")} className="flex items-center gap-1.5 sm:gap-2 min-w-0 group shrink-0" title="About WhatIf.sol and settings">
           <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-6 h-6 sm:w-7 sm:h-7 rounded-[4px] border border-ink/30 shrink-0" />
-          <span className="hand text-[19px] sm:text-2xl leading-none">WhatIf.sol</span>
+          <span className="hand text-[18px] sm:text-2xl leading-none">WhatIf.sol</span>
         </button>
         <div className="hidden md:flex items-center gap-2 ml-2 pl-3 border-l border-ink/20 min-w-0">
           <BenchIcon simId={sim.id} size={26} className="text-ink shrink-0" />
           <span className="hand text-[15px] truncate">{sim.name}</span>
         </div>
         <div className="flex-1 min-w-0" />
-        {sandbox && (
-          <Link
-            href="/#start"
-            className="hidden sm:inline-flex btn-ink px-2.5 py-1 text-[12px] shrink-0"
-            title="Sign in to sync Walrus Memory"
-          >
-            Sign in
-          </Link>
-        )}
         <button
           onClick={() => setShowDemo(true)}
           className="btn-ink px-2 sm:px-2.5 py-1 text-[12px] sm:text-[12.5px] bg-note text-navy flex items-center gap-1 shrink-0"
@@ -616,6 +651,16 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
             drawer ? "translate-x-0 shadow-[4px_0_0_var(--shadow)]" : "-translate-x-full lg:translate-x-0"
           }`}
         >
+          <div className="lg:hidden px-3 pt-2.5 pb-1 flex items-center justify-between border-b border-dashed border-ink/25">
+            <span className="hand text-[16px] text-navy">Sheets &amp; Memory</span>
+            <button
+              onClick={() => setDrawer(false)}
+              className="w-7 h-7 flex items-center justify-center rounded border border-ink/25 hover:bg-note text-ink text-[13px] font-bold"
+              aria-label="Close drawer"
+            >
+              ✕
+            </button>
+          </div>
           <div className="p-3">
             <button data-tour="new-sheet" onClick={() => setPicker(true)} className="btn-ink w-full py-1.5 text-[17px]">
               + New sheet
@@ -650,7 +695,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
           <div className="px-3 pb-1 text-[12.5px] text-ink-2">
             <span className="mono text-[20px] text-navy">{walrusCount ?? memories.filter((m) => m.status !== "failed").length}</span>{" "}
             memories on Walrus
-            {me?.memory.mode === "mock" && <span className="block mono text-[10px] text-amber">local mock: add MemWal keys to .env.local</span>}
+            {!sandbox && me?.memory.mode === "mock" && <span className="block mono text-[10px] text-amber">local mock: add MemWal keys to .env.local</span>}
           </div>
           <ul className="flex-1 overflow-y-auto px-3 pb-3 flex flex-col gap-1.5 min-h-0">
             {memories.slice(0, 60).map((m) => (
@@ -668,6 +713,26 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
             ))}
           </ul>
           </div>
+          <div className="lg:hidden border-t border-dashed border-ink/25 px-3 py-2 flex items-center justify-between gap-2 bg-paper/60 shrink-0">
+            <button
+              onClick={() => {
+                setDrawer(false);
+                setTour(true);
+              }}
+              className="btn-ink-ghost px-2.5 py-1 text-[13px] flex items-center gap-1.5"
+            >
+              <Icon name="circle-question" size={14} /> Guide
+            </button>
+            <button
+              onClick={() => {
+                setDrawer(false);
+                setSettings("about");
+              }}
+              className="btn-ink-ghost px-2.5 py-1 text-[13px] flex items-center gap-1.5"
+            >
+              <Icon name="gear" size={14} /> Settings
+            </button>
+          </div>
           <div className="hidden lg:flex justify-around px-3 pb-3 text-navy opacity-50 wobble" aria-hidden>
             <Flask size={34} />
             <Atom size={34} />
@@ -681,7 +746,15 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
         <main className="flex-1 min-w-0 flex flex-col lg:flex-row min-h-0">
           <div className="lg:hidden flex border-b border-ink/30 sheet">
             {(["chat", "bench"] as const).map((t) => (
-              <button key={t} data-tour={t === "bench" ? "bench-tab" : undefined} onClick={() => setMobileTab(t)} className={`flex-1 hand py-1.5 text-[15px] ${mobileTab === t ? "border-b-[3px] border-navy" : "text-ink-3"}`}>
+              <button
+                key={t}
+                data-tour={t === "bench" ? "bench-tab" : undefined}
+                onClick={() => {
+                  if (t !== mobileTab) setNavStack((prev) => [...prev.slice(-9), { simId, mobileTab }]);
+                  setMobileTab(t);
+                }}
+                className={`flex-1 hand py-1.5 text-[15px] ${mobileTab === t ? "border-b-[3px] border-navy" : "text-ink-3"}`}
+              >
                 {t === "chat" ? "Chat" : "Workbench"}
               </button>
             ))}
@@ -715,6 +788,20 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
                 onSwitchBench={switchBench}
                 onBenchChanged={benchChanged}
                 onMemoryChanged={() => setTimeout(refreshMemories, 600)}
+                onAddLocalMemory={(rule) => {
+                  const nextRow: MemRow = {
+                    id: `local-${Date.now()}`,
+                    kind: rule.kind,
+                    sim_id: rule.simId,
+                    text: `[${rule.kind}] ${rule.sentence}`,
+                    status: "done",
+                    source: "agent",
+                    blob_id: `walrus-${Math.random().toString(16).slice(2, 8)}`,
+                    created_at: new Date().toISOString(),
+                  };
+                  setMemories((prev) => [nextRow, ...prev]);
+                  setWalrusCount((c) => (c ?? memories.length) + 1);
+                }}
                 onFinished={() => {
                   refreshThreads();
                   refreshMemories();
@@ -750,7 +837,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
       </div>
 
       {picker && (
-        <BenchPicker onPick={newSheet} onBuild={buildBench} custom={customSims} onClose={() => setPicker(false)} canClose={threads.length > 0} memoryOn={memoryOn} />
+        <BenchPicker onPick={newSheet} onBuild={buildBench} custom={customSims} onClose={() => setPicker(false)} canClose={!loading} memoryOn={memoryOn} />
       )}
       {tour && (
         <Tour
@@ -904,7 +991,7 @@ function BenchPicker({
   const shelves = CATEGORIES.map((c) => ({ ...c, sims: builtIn.filter((s) => s.category === c.id) })).filter((c) => c.sims.length);
 
   const card = (s: SimDef) => (
-    <button key={s.id} onClick={() => onPick(s.id)} disabled={building} className="btn-ink text-left p-3 flex gap-3 items-start font-sans disabled:opacity-50 group">
+    <button key={s.id} onClick={() => onPick(s.id)} disabled={building} className="btn-ink w-full min-w-0 overflow-hidden text-left p-3 flex gap-3 items-start font-sans disabled:opacity-50 group">
       <BenchIcon simId={s.id} size={50} className="text-navy shrink-0 wobble transition-transform group-hover:-rotate-6" />
       <span className="min-w-0 flex-1">
         <span className="hand text-[17px] block leading-tight">{s.name}</span>
@@ -923,13 +1010,18 @@ function BenchPicker({
 
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/25 p-3 sm:p-4" onClick={() => canClose && !building && onClose()}>
-      <div className="sheet ink-box w-full max-w-3xl max-h-[min(90dvh,860px)] flex flex-col" onClick={(e) => e.stopPropagation()}>
+      <div className="sheet ink-box w-full max-w-3xl max-h-[min(90dvh,860px)] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         {/* fixed header */}
         <div className="px-5 pt-4 pb-3 border-b border-dashed border-ink/30 shrink-0">
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between gap-2">
             <h2 className="hand text-3xl">Pick a workbench</h2>
-            {canClose && !building && (
-              <button onClick={onClose} className="hand text-ink-3 hover:text-ink text-lg" aria-label="Close">
+            {!building && (
+              <button
+                onClick={onClose}
+                className="w-8 h-8 flex items-center justify-center rounded border border-ink/30 hover:bg-note text-ink text-base font-bold shrink-0"
+                aria-label="Close workbench picker"
+                title="Close"
+              >
                 ✕
               </button>
             )}
@@ -1045,7 +1137,7 @@ function BenchPicker({
               <h3 className="hand text-[13px] text-ink-3 uppercase tracking-wider mb-2 flex items-center gap-2">
                 <Icon name={c.icon} className="text-navy" /> {c.label}
               </h3>
-              <div className="grid sm:grid-cols-2 gap-3">{c.sims.map(card)}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">{c.sims.map(card)}</div>
             </section>
           ))}
 
@@ -1155,8 +1247,13 @@ function Settings({
           <h2 className="hand text-2xl flex items-center gap-2">
             <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-7 h-7 rounded-[4px] border border-ink/30" /> WhatIf.sol
           </h2>
-          <button onClick={onClose} className="p-1 text-ink-3 hover:text-ink" aria-label="Close">
-            <Icon name="xmark" size={18} />
+          <button
+            onClick={onClose}
+            className="w-7 h-7 flex items-center justify-center rounded border border-ink/25 hover:bg-note text-ink"
+            aria-label="Close settings"
+            title="Close"
+          >
+            <Icon name="xmark" size={16} />
           </button>
         </div>
         <nav className="flex gap-4 px-5 mt-2 border-b border-dashed border-ink/30">
@@ -1218,7 +1315,7 @@ function Settings({
                 <dt className="text-ink-3">Signed in as</dt>
                 <dd className="hand text-[15px]">{me.user.username}</dd>
                 <dt className="text-ink-3">Memory account</dt>
-                <dd>{me.memory.mode === "own" ? "your own Walrus Memory account" : me.memory.mode === "shared" ? "Playbook's shared account" : "local mock (no MemWal keys set)"}</dd>
+                <dd>{me.memory.mode === "own" ? "your own Walrus Memory account" : me.memory.mode === "shared" ? "WhatIf.sol shared account" : "local mock (no MemWal keys set)"}</dd>
                 <dt className="text-ink-3">Namespace</dt>
                 <dd className="mono break-all">{me.memory.namespace}</dd>
                 <dt className="text-ink-3">Model</dt>

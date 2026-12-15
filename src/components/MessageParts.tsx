@@ -183,9 +183,54 @@ export function ToolCard({ part }: { part: ToolPart }) {
       </div>
     );
   }
+  if (name === "inspect_solana_token" || name === "fetch_pool_ohlcv" || name === "quote_fiat_or_rwa" || name === "inspect_wallet_exposure") {
+    const labelMap: Record<string, string> = {
+      inspect_solana_token: "🔍 CoinGecko Pool + Solana RPC",
+      fetch_pool_ohlcv: "📊 CoinGecko 30d OHLCV",
+      quote_fiat_or_rwa: "💱 CoinGecko FX & RWA Markets",
+      inspect_wallet_exposure: "🛡 Solana Wallet RPC Audit",
+    };
+    const summaryText = typeof out.plainSummary === "string" ? out.plainSummary : "";
+    return (
+      <div className="my-1.5 ink-box-soft bg-note/55 px-3 py-2">
+        <div className="flex items-center justify-between gap-2 mb-1">
+          <span className="hand text-[14px] text-navy">{labelMap[name] ?? name}</span>
+          {Boolean(out.runTest) && <span className="mono text-[10.5px] text-green font-bold">→ dials synced & running</span>}
+          {!done && !err && <span className="hand text-[12px] text-ink-3 pulse">fetching live…</span>}
+        </div>
+        {summaryText && <p className="text-[12.5px] text-ink-2 leading-snug">{summaryText}</p>}
+      </div>
+    );
+  }
   return (
     <div className="my-1 mono text-[12px] text-ink-3">
       {name} {err ? `failed: ${part.errorText}` : done ? "done" : "…"}
+    </div>
+  );
+}
+
+/** Multi-step autonomous agent trace card used in Demo & Instant Live conversations. */
+export function AgentTraceCard({
+  steps,
+}: {
+  steps: ReadonlyArray<{ stepId: string; tool: string; title: string; detail: string; status: "done" | "warn" }>;
+}) {
+  if (!steps.length) return null;
+  return (
+    <div className="my-1.5 ink-box-soft bg-blue-soft/35 px-3 py-2 flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <span className="stamp text-[11px] text-navy">AGENT PIPELINE</span>
+        <span className="mono text-[10.5px] text-ink-3">CoinGecko + Solana RPC</span>
+      </div>
+      {steps.map((s) => (
+        <div key={s.stepId} className="flex items-start gap-2 text-[12.5px]">
+          <span className={`mt-1 w-2 h-2 rounded-full shrink-0 ${s.status === "warn" ? "bg-red" : "bg-green"}`} />
+          <div className="min-w-0">
+            <span className="mono text-[11.5px] font-bold text-ink">{s.title}</span>
+            <p className="text-ink-2 leading-snug text-[12px]">{s.detail}</p>
+          </div>
+        </div>
+      ))}
     </div>
   );
 }

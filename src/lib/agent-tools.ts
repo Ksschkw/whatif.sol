@@ -101,6 +101,7 @@ export async function inspectSolanaTokenForAgent(rawQuery: string, buyUsd = 250)
       freezeAuthorityRevoked: assessment.freezeAuthorityRevoked,
       top10HoldersPct: assessment.top10HoldersPct,
       plainSummary: assessment.plainSummary,
+      priceMotion: assessment.priceMotion?.plainLabel ?? null,
       sourceTier: assessment.sourceTier,
       poolName: searchPoolName ?? assessment.topPool?.pairLabel ?? `${assessment.symbol}/USDC`,
       params: assessment.workbenchParams,

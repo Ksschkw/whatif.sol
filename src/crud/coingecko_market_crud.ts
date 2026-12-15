@@ -481,6 +481,61 @@ export class CoinGeckoMarketCrud {
   }
 
   /**
+   * Fetch the last 48 hourly closes for one Solana pool, oldest first, for price speed and acceleration.
+   * Takes poolAddress and correlationId. Returns closes (empty when the feed has none).
+   */
+  async getSolanaPoolHourlyCloses(poolAddress: string, correlationId: string): Promise<readonly number[]> {
+    const cacheKey = `hourly:${this.config.coingeckoTier}:${poolAddress}`;
+    const cached = this.readCache<readonly number[]>(cacheKey);
+    if (cached !== null) return cached;
+
+    const encodedPool = encodeURIComponent(poolAddress);
+    const hasKey = this.config.coingeckoTier !== "public_fallback";
+    const readCloses = (envelope: unknown): number[] => {
+      const attrs = readWireRecord(readWireRecord(envelope, "data"), "attributes");
+      const rawCandles = attrs?.ohlcv_list;
+      if (!Array.isArray(rawCandles)) return [];
+      return rawCandles
+        .filter((candle): candle is unknown[] => Array.isArray(candle))
+        .map((candle) => ({ stamp: toFiniteNumber(candle[0], 0), close: toFiniteNumber(candle[4], 0) }))
+        .filter((candle) => candle.close > 0)
+        .sort((left, right) => left.stamp - right.stamp)
+        .map((candle) => candle.close);
+    };
+
+    const execution = await this.policy.execute<number[]>({
+      correlationId,
+      operation: "coingecko.get_solana_pool_hourly_closes",
+      idempotent: true,
+      executePrimary: async (signal) => {
+        if (!hasKey) {
+          throw new Error("COINGECKO_API_KEY unset; activating public GeckoTerminal fallback");
+        }
+        const envelope = await this.fetchJson(
+          `${this.config.coingeckoBaseUrl}/onchain/networks/solana/pools/${encodedPool}/ohlcv/hour?aggregate=1&limit=48&currency=usd`,
+          this.buildPrimaryHeaders(),
+          signal,
+        );
+        return readCloses(envelope);
+      },
+      executeFallback: async (_reason, signal) => {
+        const envelope = await this.fetchJson(
+          `${this.config.geckoterminalBaseUrl}/networks/solana/pools/${encodedPool}/ohlcv/hour?aggregate=1&limit=48&currency=usd`,
+          {},
+          signal,
+        );
+        return readCloses(envelope);
+      },
+    });
+
+    if (!execution.ok) {
+      throw execution.error;
+    }
+    this.writeCache(cacheKey, execution.payload);
+    return execution.payload;
+  }
+
+  /**
    * Query CoinGecko Analyst wallet balances and PnL for Solana when Pro tier is configured.
    * Falls back cleanly to an empty wallet summary so caller can merge Solana RPC balances + token prices.
    * Takes walletAddress and correlationId. Returns CoinGeckoWalletRecord.

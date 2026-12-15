@@ -42,6 +42,16 @@ export interface TokenSafetyAssessment {
   readonly safetyGrade: SafetyGrade;
   readonly plainSummary: string;
   readonly findings: readonly string[];
+  readonly priceMotion: {
+    readonly velocityPctPerHour: number;
+    readonly accelerationPctPerHour2: number;
+    readonly trend: "rising" | "falling" | "flat";
+    readonly pace: "speeding_up" | "slowing_down" | "steady" | "turning";
+    readonly plainLabel: string;
+    readonly plainSentence: string;
+    readonly windowHours: number;
+    readonly fallingFaster: boolean;
+  } | null;
   readonly topPool: PoolSnapshot | null;
   readonly sourceTier: "pro" | "demo" | "public_fallback";
   readonly fetchedAtIso: string;
@@ -95,6 +105,7 @@ export function evaluateTokenSafety(inputMetrics: {
   readonly top10HoldersPct: number | null;
   readonly poolAgeHours: number | null;
   readonly sellPressurePct: number;
+  readonly priceMotion?: { readonly plainLabel: string; readonly plainSentence: string; readonly fallingFaster: boolean } | null;
 }): {
   readonly safetyGrade: SafetyGrade;
   readonly findings: readonly string[];
@@ -154,6 +165,15 @@ export function evaluateTokenSafety(inputMetrics: {
     findings.push(`Recent trades skew heavily toward selling (${inputMetrics.sellPressurePct}% sells over 24h).`);
   }
 
+  if (inputMetrics.priceMotion) {
+    if (inputMetrics.priceMotion.fallingFaster) {
+      cautionCount += 1;
+      findings.push(`${inputMetrics.priceMotion.plainSentence} Buying now means stepping into a drop that is still speeding up.`);
+    } else {
+      findings.push(inputMetrics.priceMotion.plainSentence);
+    }
+  }
+
   const safetyGrade: SafetyGrade = dangerCount > 0 ? "danger" : cautionCount > 0 ? "caution" : "safe";
   const plainSummary =
     safetyGrade === "safe"
@@ -162,5 +182,7 @@ export function evaluateTokenSafety(inputMetrics: {
         ? `${inputMetrics.symbol} has ${cautionCount} caution flag(s) to check before swapping $${inputMetrics.buyTradeUsd.toLocaleString()}.`
         : `${inputMetrics.symbol} carries ${dangerCount} high-risk red flag(s) for a $${inputMetrics.buyTradeUsd.toLocaleString()} swap.`;
 
-  return { safetyGrade, findings, plainSummary };
+  const motionNote = inputMetrics.priceMotion ? ` Price right now: ${inputMetrics.priceMotion.plainLabel}.` : "";
+
+  return { safetyGrade, findings, plainSummary: `${plainSummary}${motionNote}` };
 }

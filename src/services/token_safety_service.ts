@@ -6,6 +6,7 @@
 
 import type { AppConfig } from "../core/config.ts";
 import { NotFoundError, ValidationError } from "../core/errors.ts";
+import { computePriceMotion, type PriceMotion } from "../models/entities/price_motion_model.ts";
 import {
   computeSellPressurePct,
   estimateAmmSlippagePct,
@@ -96,6 +97,8 @@ export class TokenSafetyService {
         }
       : null;
 
+    const priceMotion = leadPool ? await this.readPriceMotion(leadPool.poolAddress, correlationId) : null;
+
     const verdict = evaluateTokenSafety({
       symbol,
       buyTradeUsd: inputQuery.buyUsd,
@@ -106,6 +109,7 @@ export class TokenSafetyService {
       top10HoldersPct,
       poolAgeHours,
       sellPressurePct,
+      priceMotion,
     });
 
     return {
@@ -129,6 +133,18 @@ export class TokenSafetyService {
       safetyGrade: verdict.safetyGrade,
       plainSummary: verdict.plainSummary,
       findings: verdict.findings,
+      priceMotion: priceMotion
+        ? {
+            velocityPctPerHour: priceMotion.velocityPctPerHour,
+            accelerationPctPerHour2: priceMotion.accelerationPctPerHour2,
+            trend: priceMotion.trend,
+            pace: priceMotion.pace,
+            plainLabel: priceMotion.plainLabel,
+            plainSentence: priceMotion.plainSentence,
+            windowHours: priceMotion.windowHours,
+            fallingFaster: priceMotion.fallingFaster,
+          }
+        : null,
       topPool,
       sourceTier: marketRecord?.sourceTier ?? "public_fallback",
       fetchedAtIso: new Date().toISOString(),
@@ -142,6 +158,20 @@ export class TokenSafetyService {
         freezeRevoked: rpcSnapshot.freezeAuthorityRevoked ?? true,
       },
     };
+  }
+
+  /**
+   * Price speed and acceleration for the lead pool from hourly candles.
+   * Best effort: a missing or failing candle feed never blocks the safety check.
+   * Takes poolAddress and correlationId. Returns PriceMotion or null.
+   */
+  private async readPriceMotion(poolAddress: string, correlationId: string): Promise<PriceMotion | null> {
+    try {
+      const hourlyCloses = await this.marketCrud.getSolanaPoolHourlyCloses(poolAddress, correlationId);
+      return computePriceMotion(hourlyCloses, 1);
+    } catch {
+      return null;
+    }
   }
 
   /**

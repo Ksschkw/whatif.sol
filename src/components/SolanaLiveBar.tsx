@@ -43,6 +43,7 @@ interface TokenCheckResponse {
     mintAuthorityRevoked: boolean | null;
     freezeAuthorityRevoked: boolean | null;
     top10HoldersPct: number | null;
+    priceMotion?: { plainLabel: string; trend: "rising" | "falling" | "flat"; fallingFaster: boolean } | null;
     sourceTier: string;
     workbenchParams: Record<string, ParamValue>;
   };
@@ -282,6 +283,20 @@ export default function SolanaLiveBar({ sim, dials, onApplyLiveParams }: Props) 
               label: `Slippage ${item.estimatedSlippagePct}%`,
               tone: item.estimatedSlippagePct < 1.5 ? "green" : item.estimatedSlippagePct < 5 ? "amber" : "red",
             },
+            ...(item.priceMotion
+              ? [
+                  {
+                    label: `Price ${item.priceMotion.plainLabel}`,
+                    tone: (item.priceMotion.fallingFaster
+                      ? "red"
+                      : item.priceMotion.trend === "falling"
+                        ? "amber"
+                        : item.priceMotion.trend === "rising"
+                          ? "green"
+                          : "neutral") as "red" | "amber" | "green" | "neutral",
+                  },
+                ]
+              : []),
           ]);
         } else if (sim.id === "solana_lp") {
           const depositUsd = Number(dials.depositUsd ?? 1000);

@@ -7,6 +7,7 @@ import { BenchIcon, Gear, InkArt, SketchDefs } from "./Doodles";
 import EmailSignup from "./EmailSignup";
 import Icon from "./Icon";
 import LiveScene from "./LiveScene";
+import PriceMotionScene, { PriceMotionFormulas } from "./PriceMotionScene";
 import { LoginCard } from "./Login";
 import type { UiIconName } from "./ui-icons";
 
@@ -176,6 +177,18 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             from your rules and your best settings, not from zero.
           </P>
           <P>Sign in on your phone or laptop and your saved checks are there. Nothing to set up and no keys to manage.</P>
+        </Row>
+
+        {/* 4b. Price speed and acceleration */}
+        <Row id="speed" side="right" visual={<PriceMotionScene />}>
+          <Mark />
+          <Kicker icon="chart-line">Speed and acceleration</Kicker>
+          <H2>Is the price falling, and falling faster?</H2>
+          <P>
+            Before you buy, the Pre-swap check reads the last two days of hourly prices from CoinGecko and works out two things: how fast the price is moving, and whether that move is speeding up or slowing down.
+          </P>
+          <P>You get it in plain words, like &ldquo;rising, but slowing down&rdquo;. A drop that keeps speeding up adds a caution flag.</P>
+          <PriceMotionFormulas />
         </Row>
 
         {/* 5. Use cases */}

@@ -494,3 +494,29 @@ export function BenchIcon({ simId, size = 28, ...props }: P & { simId: string })
   return <Icon size={size} {...props} />;
 }
 
+
+/**
+ * A hand-drawn picture from public/ink, drawn in the current text colour like every other doodle.
+ * The PNG is only a mask (ink lines on transparent), so it follows light and dark themes.
+ */
+export function InkArt({ name, label, className = "" }: { name: "rug-detective" | "gecko-guide" | "whatif-logo"; label: string; className?: string }) {
+  const url = `url(/ink/${name}.png)`;
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      className={`block ${className}`}
+      style={{
+        backgroundColor: "currentColor",
+        WebkitMaskImage: url,
+        maskImage: url,
+        WebkitMaskSize: "contain",
+        maskSize: "contain",
+        WebkitMaskRepeat: "no-repeat",
+        maskRepeat: "no-repeat",
+        WebkitMaskPosition: "center",
+        maskPosition: "center",
+      }}
+    />
+  );
+}

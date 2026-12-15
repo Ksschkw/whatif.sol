@@ -216,9 +216,9 @@ export default function ChatPanel(props: Props) {
 
       <div className="px-3 pb-1.5 flex flex-wrap gap-1.5">
         {[
-          { label: "⚡ Agent: Check $JUP", prompt: "Is $JUP safe for a $250 swap?" },
-          { label: "⚡ Agent: LP vs Hold", prompt: "Does SOL/USDC LP beat hold if SOL drops 35%?" },
-          { label: "⚡ Agent: EUR -> USDC", prompt: "Convert EUR 120 checkout into USDC using live FX" },
+          { label: "Check $JUP", prompt: "Is $JUP safe for a $250 swap?" },
+          { label: "LP vs hold", prompt: "Does SOL/USDC LP beat hold if SOL drops 35%?" },
+          { label: "EUR to USDC", prompt: "Convert EUR 120 checkout into USDC using live FX" },
         ].map((chip) => (
           <button
             key={chip.label}

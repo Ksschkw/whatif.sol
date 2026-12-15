@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { InkArt } from "./Doodles";
 
 /**
  * Hand-inked vector & editorial story scenes for the zero-click WhatIf.sol Demo Director.
@@ -437,9 +438,9 @@ export function SceneClosingSummary() {
   ];
 
   const gallery = [
-    { src: "/brand/whatif-logo.jpg", caption: "WhatIf.sol", tilt: "-rotate-[1.2deg]" },
-    { src: "/demo/rug-detective.jpg", caption: "Rug Detective", tilt: "rotate-[1deg]" },
-    { src: "/demo/gecko-guide.jpg", caption: "CoinGecko Guide", tilt: "-rotate-[0.8deg]" },
+    { name: "whatif-logo" as const, caption: "WhatIf.sol", tilt: "-rotate-[1.2deg]" },
+    { name: "rug-detective" as const, caption: "Rug Detective", tilt: "rotate-[1deg]" },
+    { name: "gecko-guide" as const, caption: "CoinGecko Guide", tilt: "-rotate-[0.8deg]" },
   ];
 
   return (
@@ -447,11 +448,7 @@ export function SceneClosingSummary() {
       <div className="grid grid-cols-3 gap-2 sm:gap-3">
         {gallery.map((art) => (
           <div key={art.caption} className={`sheet ink-box-soft p-1.5 flex flex-col items-center ${art.tilt}`}>
-            <img
-              src={art.src}
-              alt={art.caption}
-              className="w-full aspect-square max-h-[86px] sm:max-h-[108px] rounded-[3px] border border-ink/30 object-cover"
-            />
+            <InkArt name={art.name} label={art.caption} className="w-full aspect-square max-h-[86px] sm:max-h-[108px] text-navy" />
             <span className="hand text-[12px] sm:text-[13px] text-ink mt-1">{art.caption}</span>
           </div>
         ))}

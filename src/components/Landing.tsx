@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SIMS } from "@/lib/sims";
-import { BenchIcon, Gear, SketchDefs } from "./Doodles";
+import { BenchIcon, Gear, InkArt, SketchDefs } from "./Doodles";
 import EmailSignup from "./EmailSignup";
 import Icon from "./Icon";
 import { LoginCard } from "./Login";
@@ -74,7 +74,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       {/* top bar: stays single-line without clipping or overlapping on 390px phones */}
       <header className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center gap-2 sm:gap-3">
         <a href={signedIn ? "/" : "#top"} className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
-          <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-7 h-7 sm:w-8 sm:h-8 rounded-[4px] border border-ink/30 shrink-0" />
+          <InkArt name="whatif-logo" label="WhatIf.sol" className="w-7 h-7 sm:w-8 sm:h-8 text-navy shrink-0" />
           <span className="hand text-[20px] sm:text-2xl leading-none">WhatIf.sol</span>
         </a>
         <nav className="hidden md:flex items-center gap-5 ml-6 hand text-[15px] text-ink-2">
@@ -925,19 +925,19 @@ function SpriteBox() {
       </div>
       <div className="grid grid-cols-3 gap-3 mt-4">
         <div className="fall ink-box-soft bg-paper p-2 flex flex-col items-center gap-1" style={v(80, -3)}>
-          <img src="/demo/gecko-guide.jpg" alt="CoinGecko Guide" className="w-full aspect-square object-cover rounded-[2px]" />
+          <InkArt name="gecko-guide" label="CoinGecko Guide" className="w-full aspect-square text-navy" />
           <span className="hand text-[12px] text-ink-2">Market Guide</span>
         </div>
         <div className="fall ink-box-soft bg-paper p-2 flex flex-col items-center gap-1" style={v(160, 2)}>
-          <img src="/demo/rug-detective.jpg" alt="Rug Detective" className="w-full aspect-square object-cover rounded-[2px]" />
+          <InkArt name="rug-detective" label="Rug Detective" className="w-full aspect-square text-navy" />
           <span className="hand text-[12px] text-ink-2">Rug Detective</span>
         </div>
         <div className="fall ink-box-soft bg-paper p-2 flex flex-col items-center gap-1" style={v(240, -2)}>
-          <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-full aspect-square object-cover rounded-[2px]" />
+          <InkArt name="whatif-logo" label="WhatIf.sol" className="w-full aspect-square text-navy p-3" />
           <span className="hand text-[12px] text-ink-2">WhatIf.sol</span>
         </div>
       </div>
-      <p className="text-[12px] text-ink-3 mt-3">Hand-inked characters paired with deterministic simulations and ~900 sketch sprites.</p>
+      <p className="text-[12px] text-ink-3 mt-3">Ink characters paired with deterministic simulations and ~900 sketch sprites.</p>
     </div>
   );
 }

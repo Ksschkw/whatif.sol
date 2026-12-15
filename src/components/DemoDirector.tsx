@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { ParamValue } from "@/lib/sims";
 import { renderStoryScene, type StorySceneId } from "./DemoScenes";
+import { InkArt } from "./Doodles";
 
 export type DemoMode = "app" | "landing";
 
@@ -15,7 +16,7 @@ interface DemoStep {
   readonly durationMs: number;
   readonly kind: "story" | "spotlight";
   readonly storyScene?: StorySceneId;
-  readonly editorialImage?: string;
+  readonly editorialImage?: "rug-detective" | "gecko-guide" | "whatif-logo";
   readonly targetSelector?: string;
   readonly simId?: string;
   readonly params?: Record<string, ParamValue>;
@@ -34,7 +35,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     durationMs: 9000,
     kind: "story",
     storyScene: "blind_trap",
-    editorialImage: "/demo/rug-detective.jpg",
+    editorialImage: "rug-detective",
     simId: "solana_preswap",
   },
   {
@@ -80,7 +81,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     durationMs: 9000,
     kind: "story",
     storyScene: "coingecko_engine",
-    editorialImage: "/demo/gecko-guide.jpg",
+    editorialImage: "gecko-guide",
     simId: "solana_preswap",
   },
   {
@@ -214,7 +215,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     durationMs: 8000,
     kind: "story",
     storyScene: "my_checks",
-    editorialImage: "/brand/whatif-logo.jpg",
+    editorialImage: "whatif-logo",
     simId: "solana_wallet",
   },
   {
@@ -574,11 +575,9 @@ export default function DemoDirector({
                 <p className="text-[13.5px] sm:text-[15.5px] text-ink-2 mt-1 leading-snug">{currentStep.caption}</p>
               </div>
               {currentStep.editorialImage && (
-                <img
-                  src={currentStep.editorialImage}
-                  alt={currentStep.title}
-                  className="w-16 h-16 sm:w-20 sm:h-20 rounded-[4px] border-[1.5px] border-ink/50 object-cover shrink-0 shadow-[2px_2px_0_var(--shadow)] rotate-[1.2deg]"
-                />
+                <span className="sheet w-16 h-16 sm:w-20 sm:h-20 p-1 rounded-[4px] border-[1.5px] border-ink/50 shrink-0 shadow-[2px_2px_0_var(--shadow)] rotate-[1.2deg]">
+                  <InkArt name={currentStep.editorialImage} label={currentStep.title} className="w-full h-full text-navy" />
+                </span>
               )}
             </div>
 

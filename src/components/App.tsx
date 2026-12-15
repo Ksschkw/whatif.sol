@@ -7,7 +7,7 @@ import type { SimResult } from "@/lib/protocol";
 import { buildSimDoc } from "@/lib/sim-doc";
 import { CATEGORIES, SIMS, defaultParams, getSim, registerCustomSims, sanitizeParams, type ParamValue, type SimDef, type SimPreset } from "@/lib/sims";
 import ChatPanel, { type ChatApi, type ChatBody } from "./ChatPanel";
-import { Atom, BenchIcon, Compass, Flask, Gear, MagicFlask, SetSquare, SketchDefs } from "./Doodles";
+import { Atom, BenchIcon, Compass, Flask, Gear, InkArt, MagicFlask, SetSquare, SketchDefs } from "./Doodles";
 import EmailSignup from "./EmailSignup";
 import Icon from "./Icon";
 import type { UiIconName } from "./ui-icons";
@@ -501,7 +501,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
           <Icon name="bars" />
         </button>
         <button onClick={() => setSettings("about")} className="flex items-center gap-1.5 sm:gap-2 min-w-0 group shrink-0" title="About WhatIf.sol and settings">
-          <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-6 h-6 sm:w-7 sm:h-7 rounded-[4px] border border-ink/30 shrink-0" />
+          <InkArt name="whatif-logo" label="WhatIf.sol" className="w-6 h-6 sm:w-7 sm:h-7 text-navy shrink-0" />
           <span className="hand text-[18px] sm:text-2xl leading-none">WhatIf.sol</span>
         </button>
         <div className="hidden md:flex items-center gap-2 ml-2 pl-3 border-l border-ink/20 min-w-0">
@@ -1048,7 +1048,7 @@ function Settings({
       <div className="sheet ink-box w-full max-w-md max-h-[90dvh] flex flex-col" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 pt-4">
           <h2 className="hand text-2xl flex items-center gap-2">
-            <img src="/brand/whatif-logo.jpg" alt="WhatIf.sol" className="w-7 h-7 rounded-[4px] border border-ink/30" /> WhatIf.sol
+            <InkArt name="whatif-logo" label="" className="w-7 h-7 text-navy" /> WhatIf.sol
           </h2>
           <button
             onClick={onClose}

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { getSim } from "@/lib/sims";
+import Icon from "./Icon";
 
 export type MemItem = { kind: string; simId: string | null; sentence: string; relevance?: number };
 
@@ -140,7 +141,7 @@ export function ToolCard({ part }: { part: ToolPart }) {
     const saved = done && out.saved;
     return (
       <div className="my-1.5 flex items-start gap-2 bg-note px-3 py-2 rounded-[2px] shadow-[2px_2px_0_var(--shadow)] -rotate-[0.4deg] border border-ink/20">
-        <span className="hand text-[14px] shrink-0">📌</span>
+        <Icon name="list-check" className="text-navy shrink-0 mt-1" />
         <div className="text-[13px]">
           <span className="hand text-[14px] mr-1">{saved ? "Saved to My checks:" : err || (done && !out.saved) ? "Couldn't save:" : "Saving…"}</span>
           <span className="text-ink-2">{String(part.input?.sentence ?? "")}</span>
@@ -185,10 +186,10 @@ export function ToolCard({ part }: { part: ToolPart }) {
   }
   if (name === "inspect_solana_token" || name === "fetch_pool_ohlcv" || name === "quote_fiat_or_rwa" || name === "inspect_wallet_exposure") {
     const labelMap: Record<string, string> = {
-      inspect_solana_token: "🔍 CoinGecko Pool + Solana RPC",
-      fetch_pool_ohlcv: "📊 CoinGecko 30d OHLCV",
-      quote_fiat_or_rwa: "💱 CoinGecko FX & RWA Markets",
-      inspect_wallet_exposure: "🛡 Solana Wallet RPC Audit",
+      inspect_solana_token: "CoinGecko pool + Solana RPC",
+      fetch_pool_ohlcv: "CoinGecko 30-day prices",
+      quote_fiat_or_rwa: "CoinGecko FX and RWA markets",
+      inspect_wallet_exposure: "Solana wallet check",
     };
     const summaryText = typeof out.plainSummary === "string" ? out.plainSummary : "";
     return (

@@ -2,51 +2,94 @@
 
 > **Is that token safe to swap? Check first, in plain words.**
 
-WhatIf.sol is four small Solana checks for everyday users. Each one turns live CoinGecko and Solana data into a picture you can play with and a green, amber or red answer, before you spend anything.
+WhatIf.sol turns live CoinGecko and Solana data into four plain-English consumer simulations you can play with on desktop or mobile before you spend a cent.
 
 - **Live app:** [whatifsol.vercel.app/?sandbox=1](https://whatifsol.vercel.app/?sandbox=1) (no sign-up)
-- **2:30 tour:** [whatifsol.vercel.app/?demo=1](https://whatifsol.vercel.app/?demo=1)
-- **Track:** CoinGecko Long Tail Hackathon, Consumer Apps
-- **Data:** provided by [CoinGecko API](https://www.coingecko.com/en/api) and Solana mainnet RPC
+- **2:30 interactive tour:** [whatifsol.vercel.app/?demo=1](https://whatifsol.vercel.app/?demo=1)
+- **Repository:** [github.com/Ksschkw/whatif.sol](https://github.com/Ksschkw/whatif.sol)
+- **Track:** CoinGecko Long Tail Hackathon — Consumer Apps
+- **Base project:** Forked from [GunroarCannon/playbook](https://github.com/GunroarCannon/playbook) (`@therealgunroar`, Walrus Session 8 winner) — extended with all Solana, CoinGecko, AI tool, and UX features below from **1 Dec onwards**.
+- **Data attribution:** Powered by [CoinGecko API](https://www.coingecko.com/en/api) and Solana mainnet RPC.
 
-| Workbench | LP vs holding (mobile) |
+---
+
+## What Was Built from 1 Dec Onwards (Hackathon Changelog)
+
+> Full commit-by-commit technical breakdown: **[`CHANGELOG_HACKATHON.md`](CHANGELOG_HACKATHON.md)**
+
+Because WhatIf.sol builds on an open-source foundation (`Playbook`), everything listed below was engineered specifically from **1 Dec onwards** as a clearly separated Solana consumer layer:
+
+| Date / Milestone | New Features Built from 1 Dec | Key Files |
+| :--- | :--- | :--- |
+| **Core Architecture & Resilience** | 5-layer backend with circuit breakers, timeouts, bounded jittered retries, rate limiting, SSRF/base58 validation, and secret-redacted logs + `arch-check` guardrails & 44 tests. | `src/core/`, `src/middleware/`, `src/schemas/`, `tests/` |
+| **4 Consumer Solana Workbenches** | Replaced generic sims with 4 plain-English Solana checks: **Pre-Swap Check** (slippage + rug risk), **LP vs. Holding** (fees vs. IL), **Wallet Crash Test**, and **Pay Any Token & RWAs**. Added **Picture / Graph** toggle and click-to-type exact dial inputs. | `public/sims/solana_*.html`, `public/sims/solana_kit.js`, `src/lib/sims.ts`, `src/components/Controls.tsx` |
+| **CoinGecko Live Data + Price Motion** | Added server-side CoinGecko search, token browser (`trending` / `top`), pool OHLCV volatility, wallet balances, live FX rates, RWA markets, and **48h hourly Price Speed & Acceleration** alerts. | `src/crud/coingecko_market_crud.ts`, `src/models/entities/price_motion_model.ts`, `src/app/api/solana/*` |
+| **Solana RPC, Multi-Wallet & Blinks** | Direct SPL/Token-2022 JSON-RPC inspection (Mint/Freeze authority + Top-10 holders), read-only Phantom/Solflare wallet auto-discovery, and shareable **Solana Actions / Blinks** building unsigned SPL Memo safety receipts. | `src/crud/solana_rpc_crud.ts`, `src/lib/solana-wallets.ts`, `src/app/actions.json/`, `src/app/api/actions/token-check/` |
+| **Live-Token AI Agent Tools** | Added 4 autonomous CoinGecko + Solana RPC chat tools (`inspect_solana_token`, `fetch_pool_ohlcv`, `quote_fiat_or_rwa`, `inspect_wallet_exposure`) + `/api/agent` endpoint so chat knows your loaded token and sets dials automatically. | `src/lib/agent-tools.ts`, `src/app/api/agent/`, `src/app/api/chat/` |
+| **My Checks & Rebrand UX** | Account-saved **My checks** rules/results (Postgres + local JSON fallback), `LIVE`/`SAMPLE` data labels, plain-English **2:30 Interactive Tour** (`?demo=1`) with 5 bespoke watercolor/ink artworks, and mobile responsive UI. | `src/components/SolanaLiveBar.tsx`, `src/components/DemoDirector.tsx`, `public/demo/*.jpg` |
+
+---
+
+## Screenshots
+
+| Desktop Workbench & AI Agent | Animated 2:30 Demo Storyboard |
 | :---: | :---: |
-| ![Workbench](docs/screenshots/whatif-workbench.png) | ![LP check on mobile](docs/screenshots/whatif-lp-mobile.png) |
+| ![Workbench](docs/screenshots/whatif-workbench.png) | ![LP Balance Scale Storyboard](docs/screenshots/whatif-demo-director.png) |
 
-## The four checks
+| LP vs Holding (Mobile `390px`) | Pay Any Token Live FX (Mobile `390px`) |
+| :---: | :---: |
+| ![LP check on mobile](docs/screenshots/whatif-lp-mobile.png) | ![Pay Any Token checkout on mobile](docs/screenshots/whatif-rwa-mobile.png) |
+
+---
+
+## The Four Checks
 
 | Check | The question it answers | Live data |
 | :--- | :--- | :--- |
-| **Pre-swap check** (opens first) | "If I buy this, can I sell it again, and what will the trade cost me?" | Pool depth, top holders, 24h sells (CoinGecko on-chain); mint and freeze settings (Solana RPC) |
-| **LP vs just holding** | "Do pool fees beat simply holding if the price moves?" | Pool fees, volume, 30-day price history (CoinGecko on-chain) |
-| **Wallet crash test** | "If the market drops, do I stay above the floor I need?" | Wallet balances and prices (CoinGecko on-chain, Solana RPC) |
-| **Pay any token** | "What does this EUR or NGN invoice cost in USDC, and how do tokenized stocks compare?" | FX and tokenized-stock prices (CoinGecko) |
+| **Pre-swap check** *(opens first)* | "If I buy this, can I sell it again, what will it cost me, and is the price drop speeding up?" | Pool depth, top holders, 24h buys/sells & 48h hourly velocity (CoinGecko); mint & freeze authorities (Solana RPC) |
+| **LP vs just holding** | "Do pool fees beat simply holding if SOL drops 35%?" | Pool TVL, 24h volume & 30-day OHLCV volatility (CoinGecko) |
+| **Wallet crash test** | "If the market drops, does my real wallet stay above the floor I need?" | Wallet balances & spot prices (CoinGecko + Solana RPC) |
+| **Pay any token & RWAs** | "What does a EUR/GBP/NGN invoice cost in USDC, and how do tokenized stocks compare?" | Live USDC fiat FX (`/simple/price`) & RWA markets (CoinGecko) |
 
-Every number on screen is labelled **LIVE** or **SAMPLE**, with a "Data from" line naming the source and when it was fetched. Each bench opens with a one-line question and an everyday comparison (a crowded exit door, a vending machine with a lock), so a newcomer can follow it without crypto words. The reasoning behind that is in [docs/DESIGN_PHILOSOPHY.md](docs/DESIGN_PHILOSOPHY.md).
+Every lookup labels numbers **`LIVE`** or **`SAMPLE`** with a **"Data from"** bar citing the exact endpoint and timestamp. Tell chat a rule once (`"never swap into a pool under $50k"`), and **My checks** enforces it on every future check.
 
-**My checks.** Sign in and tell the chat a rule once ("never more than 2% slippage", "keep $500 in stables"). It is saved with your account in the app's database and applied to every later check.
+---
 
-**Share a check.** The pre-swap check is also a Solana Action (Blink) at `/api/actions/token-check`, returning the verdict and an unsigned SPL Memo "I checked this" receipt for the wallet to sign.
+## How CoinGecko API is Used
 
-## How CoinGecko is used
+All requests run server-side in [`src/crud/coingecko_market_crud.ts`](src/crud/coingecko_market_crud.ts) behind circuit breakers and response caching:
 
-All calls run server-side in `src/crud/coingecko_market_crud.ts`.
-
-| Feature | Endpoint |
+| Feature | CoinGecko Endpoint |
 | :--- | :--- |
-| Search by name or ticker | `/onchain/search/pools?network=solana` |
-| Pool depth and composition | `/onchain/networks/solana/tokens/{address}?include=top_pools` |
-| Holder concentration | `/onchain/networks/solana/tokens/{address}/top_holders` and `/info` |
-| Fees and volatility | `/onchain/networks/solana/pools/{pool}/ohlcv/day` |
-| Wallet value | `/onchain/wallets/{address}/balances`, `/simple/token_price/solana` |
-| Checkout FX | `/simple/price` |
-| Tokenized stocks | `/rwas/markets` (falls back to `/coins/markets?category=tokenized-stock`) |
+| Search by name or ticker | `GET /onchain/search/pools?network=solana` |
+| Trending & top Solana pools | `GET /onchain/networks/solana/trending_pools` & `/pools` |
+| Pool depth, composition & 48h velocity | `GET /onchain/networks/solana/tokens/{address}?include=top_pools` & `/ohlcv/hour` |
+| Holder concentration & GT score | `GET /onchain/networks/solana/tokens/{address}/top_holders` & `/info` |
+| LP fees & 30d volatility | `GET /onchain/networks/solana/pools/{pool}/ohlcv/day` |
+| Wallet holdings & spot prices | `GET /onchain/wallets/{address}/balances` & `/simple/token_price/solana` |
+| Checkout FX (`EUR, GBP, CAD, AUD, MYR, NGN, PHP`) | `GET /simple/price` |
+| Tokenized stocks & RWAs | `GET /rwas/markets` (falls back to `/coins/markets?category=tokenized-stock`) |
 
-**Key setup.** A free CoinGecko Demo key is enough: create one on the [Demo plan](https://www.coingecko.com/en/api/pricing), then set `COINGECKO_API_KEY` and `COINGECKO_API_TIER=demo` (in `.env.local`, or in Vercel's environment variables). A paid or Analyst key uses `COINGECKO_API_TIER=pro` and also unlocks top-holder data. With no key the app still runs on the keyless GeckoTerminal feed, and the data line under each check says so.
+**Key tiers & fallback:** Supports free Demo API (`COINGECKO_API_TIER=demo`) and Pro/Analyst API (`COINGECKO_API_TIER=pro`), and degrades gracefully to keyless GeckoTerminal (`by CoinGecko`) when `COINGECKO_API_KEY` is omitted. Visible **CoinGecko attribution** is shown in the live data strip, landing footer, Tour, and Settings modal.
 
-## Run it
+---
 
-Node 20.9+ and pnpm. No database needed locally (a JSON file in `.data/` is used). In production set `DATABASE_URL` to a Postgres URL (Neon works): accounts, chats, My checks, built benches and Blink receipts are stored there, and the tables are created on first use. Without it, Vercel can only write to `/tmp`, which is wiped on every restart.
+## How Solana is Used
+
+1. **Direct Solana Mainnet JSON-RPC ([`src/crud/solana_rpc_crud.ts`](src/crud/solana_rpc_crud.ts)):**
+   - `getAccountInfo` (`jsonParsed`) verifies live SPL Mint Authority and Freeze Authority status.
+   - `getTokenLargestAccounts` computes real onchain Top-10 holder concentration.
+   - `getBalance` & `getParsedTokenAccountsByOwner` read native SOL, SPL Token, and Token-2022 balances.
+2. **Multi-Wallet Read-Only Connect ([`src/lib/solana-wallets.ts`](src/lib/solana-wallets.ts)):**
+   - Auto-discovers Phantom, Solflare, Backpack, and standard Solana wallet providers read-only to load holdings into simulations without requesting signatures.
+3. **Solana Actions / Blinks ([`src/app/actions.json/`](src/app/actions.json/route.ts), [`src/app/api/actions/token-check/`](src/app/api/actions/token-check/route.ts)):**
+   - Exposes shareable `/api/actions/token-check` endpoints returning pre-swap verdicts and valid unsigned SPL Memo safety-attestation transactions (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`), persisted idempotently in Postgres (`safety_attestations`) or local storage.
+
+---
+
+## Run Locally
+
+Requires Node.js `20.9+` and `pnpm`. Zero database required locally (stores JSON safely in `.data/`; set `DATABASE_URL` to a Postgres connection string in production so My checks and Blink receipts persist across restarts).
 
 ```bash
 git clone https://github.com/Ksschkw/whatif.sol.git
@@ -54,20 +97,27 @@ cd whatif.sol
 pnpm install
 cp .env.example .env.local   # add COINGECKO_API_KEY, AUTH_SECRET, optional GROQ_API_KEY
 pnpm dev                     # http://localhost:3000/?sandbox=1
-pnpm test                    # architecture checks + 37 tests
+pnpm test                    # architecture checks + 44 automated tests
 pnpm build
 ```
+
+See [`.env.example`](.env.example) for all optional environment variables (no real keys are ever committed).
+
+---
 
 ## Layout
 
 ```text
-src/crud/        CoinGecko and Solana RPC clients (timeouts, retries, circuit breakers)
-src/services/    Token safety, pool simulation, wallet digest, Blink services
-src/app/api/     Solana data routes, Blink action, chat and agent
-src/components/  Workbench, live data bar, chat, tour
-public/sims/     The four canvas benches (solana_kit.js holds the shared newcomer layout)
+src/crud/        CoinGecko & Solana RPC clients (timeouts, retries, circuit breakers)
+src/services/    Token safety, pool simulation, wallet digest & Blink services
+src/app/api/     Solana routes, Blinks, autonomous /api/agent & streaming chat
+src/components/  Workbench, Picture/Graph switch, Live Bar, Chat, Demo Tour
+public/sims/     The four HTML5 canvas benches (solana_kit.js shared layout)
+public/demo/     Custom graph-paper editorial illustrations
 ```
+
+---
 
 ## License
 
-MIT. Icons by [Font Awesome Free](https://fontawesome.com) (CC BY 4.0). Built on [Playbook](https://github.com/GunroarCannon/playbook) and extended for Solana from 1 Dec.
+MIT. Icons by [Font Awesome Free](https://fontawesome.com) (CC BY 4.0). Built on [Playbook](https://github.com/GunroarCannon/playbook) and extended for Solana from 1 Dec onwards.

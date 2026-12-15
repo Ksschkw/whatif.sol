@@ -68,3 +68,11 @@ Every feature listed below was added after 1 Dec as a distinct, layered extensio
 - Home page: a shorter, simpler opening; the real Pre-swap bench plays in the hero; a tabbed "See it happen" section runs all four benches live in place of line charts; icon pictures on the four check cards; a wall of sketch icons; the headline's wavy line slides as you scroll.
 - Storage: with `DATABASE_URL` set on Vercel, a database error no longer falls back to a `/tmp` file that is lost on restart. Blink receipts moved from `/tmp` to a `safety_attestations` Postgres table. Added `/api/health`, which reports where data is saved without exposing secrets.
 
+### 8. Price Speed Physics, Picture/Graph Toggle, Token Browser, Multi-Wallet & AI Agent Tour (15 Dec)
+- Added 48-hour hourly **Price Speed & Acceleration** calculation (`src/models/entities/price_motion_model.ts`, `src/components/PriceMotionScene.tsx`) inside Pre-Swap Safety Check, alerting users when a token price drop is accelerating.
+- Added a **Picture / Graph** toggle (`src/components/Workbench.tsx`, `public/sims/solana_kit.js`) across all four Solana benches plus click-to-type exact dial inputs (`src/components/Controls.tsx`).
+- Added a trending/top Solana **Token Browser** (`GET /api/solana/token-browse`) and upgraded Phantom/Solflare multi-wallet auto-discovery (`src/lib/solana-wallets.ts`, `src/components/SolanaLiveBar.tsx`).
+- Added live-token AI awareness and autonomous CoinGecko + Solana RPC tools (`src/lib/agent-tools.ts`, `POST /api/agent`, `POST /api/chat`).
+- Rebuilt the interactive `2:30` Demo Tour (`src/components/DemoDirector.tsx`, `src/components/DemoScenes.tsx`, `?demo=1` & header **Tour** trigger) paired with bespoke graph-paper illustrations (`public/demo/*.jpg`, `public/brand/whatif-logo.jpg`).
+- Verified architecture check, 44 automated tests, TypeScript check, ESLint, production build, and live `/?demo=1` deployment.
+

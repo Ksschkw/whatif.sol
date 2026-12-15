@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { SIMS } from "@/lib/sims";
-import { BenchIcon, Gear, KnifeSwitch, SketchDefs, Walrus } from "./Doodles";
+import { BenchIcon, Gear, SketchDefs } from "./Doodles";
 import EmailSignup from "./EmailSignup";
 import Icon from "./Icon";
 import { LoginCard } from "./Login";
@@ -11,7 +11,7 @@ import type { UiIconName } from "./ui-icons";
 
 /**
  * The public landing page for WhatIf.sol (Consumer Apps track):
- * Solana pre-swap checks, LP reality checks, wallet shock tests, Pay-Any-Token/RWAs, and Walrus Memory.
+ * Solana pre-swap checks, LP reality checks, wallet shock tests, Pay-Any-Token/RWAs, and "My checks" history.
  */
 
 const ORIGINAL_X_HANDLE = "therealgunroar";
@@ -78,9 +78,9 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
           <span className="hand text-[20px] sm:text-2xl leading-none">WhatIf.sol</span>
         </a>
         <nav className="hidden md:flex items-center gap-5 ml-6 hand text-[15px] text-ink-2">
-          <a href="#walrus" className="hover:text-ink">Walrus Memory</a>
+          <a href="#uses" className="hover:text-ink">The four checks</a>
           <a href="#how" className="hover:text-ink">How it works</a>
-          <a href="#uses" className="hover:text-ink">Solana benches</a>
+          <a href="#mine" className="hover:text-ink">My checks</a>
         </nav>
         <div className="flex-1 min-w-0" />
         <Link
@@ -101,17 +101,17 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       <section id="top" className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 sm:pt-12 pb-10 grid md:grid-cols-2 gap-8 md:gap-10 items-center">
         <div className="min-w-0">
           <div className="fall hand text-navy text-[15px] sm:text-[17px] flex flex-wrap items-center gap-x-1.5 gap-y-0.5" style={v(0)}>
-            <Walrus size={26} className="wobble shrink-0" />
+            <BenchIcon simId="solana_preswap" size={26} className="wobble shrink-0" />
             <span>Solana what-if workbench powered by</span>
             <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline decoration-dotted">
               CoinGecko API
             </a>
           </div>
           <h1 className="fall hand text-[36px] sm:text-[54px] leading-[1.06] mt-3" style={v(80)}>
-            Test Solana swaps, LPs &amp; wallets on a workbench that <span className="text-navy underline decoration-wavy decoration-2 underline-offset-8">remembers you</span>.
+            Is that token safe to swap? <span className="text-navy underline decoration-wavy decoration-2 underline-offset-8">Check first</span>, in plain words.
           </h1>
           <p className="fall text-[16px] sm:text-[17px] text-ink-2 mt-5 max-w-[34rem]" style={v(160)}>
-            Search any Solana token by name, connect your wallet, or ask a question in plain English. WhatIf.sol pulls live CoinGecko &amp; Solana RPC figures, runs a deterministic visual test, and remembers your rules.
+            Type a token name like &ldquo;jup&rdquo; or &ldquo;bonk&rdquo;. WhatIf.sol pulls live CoinGecko and Solana figures, runs a visual test of your swap, and tells you with a green, amber or red light whether it looks safe, and why.
           </p>
           <div className="fall flex flex-wrap gap-2.5 sm:gap-3 mt-6 sm:mt-7" style={v(240)}>
             <Link href={cta.href} className="btn-ink px-4 sm:px-5 py-2 text-[16px] sm:text-[18px] bg-note">
@@ -124,7 +124,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
               <Icon name="bolt" className="text-red" /> Watch 2:30 Demo
             </Link>
             <a href="#start" className="hand text-[16px] sm:text-[17px] px-2 py-2 underline decoration-dotted underline-offset-4 flex items-center gap-1.5">
-              Sign in for memory <Icon name="arrow-down" />
+              Sign in to save your checks <Icon name="arrow-down" />
             </a>
           </div>
           <p className="fall text-[13px] text-ink-3 mt-4" style={v(300)}>
@@ -138,22 +138,6 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       <div ref={wrap} className="relative">
         <ScrollArrow wrap={wrap} />
         <MarginDoodles />
-
-        {/* 1. Walrus */}
-        <Row id="walrus" side="left" visual={<WalrusDiagram />}>
-          <Mark />
-          <Kicker icon="database">Memory that follows you</Kicker>
-          <H2>
-            Your notes live on <span className="text-navy">Walrus</span>
-          </H2>
-          <P>
-            Most wallets and DEX dashboards dump raw jargon on you and forget you the second you close the tab. WhatIf.sol saves your personal safety limits to{" "}
-            <b>Walrus Memory</b>: minimum liquidity, authority rules, best LP settings, and tokens that failed your checks.
-          </P>
-          <P>
-            The memories are stored on Walrus under your own namespace. Sign in on your phone or laptop and WhatIf.sol still enforces your rules. Want them under your own key? Bring your own Walrus Memory account.
-          </P>
-        </Row>
 
         {/* 2. How it works */}
         <section id="how" className="relative max-w-6xl mx-auto pl-12 pr-4 sm:pr-6 md:px-6 py-14 sm:py-20">
@@ -179,16 +163,16 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
           <P>When a swap or LP fails your check, WhatIf.sol explains why in everyday English -- and lets you copy a shareable Solana Blink.</P>
         </Row>
 
-        {/* 4. Memory on vs off */}
-        <Row id="compare" side="left" visual={<Compare />}>
+        {/* 4. My checks */}
+        <Row id="mine" side="left" visual={<MyChecksDiagram />}>
           <Mark />
-          <Kicker icon="power-off">The memory switch</Kicker>
-          <H2>Flip it off and it&rsquo;s a stranger again</H2>
+          <Kicker icon="list-check">My checks</Kicker>
+          <H2>Set a rule once, and every check uses it</H2>
           <P>
-            There&rsquo;s a switch at the top of the app. With Walrus Memory off, WhatIf.sol asks your risk limits all over again. Turn
-            it on and it starts with your liquidity floor and past lessons already loaded.
+            Tell WhatIf.sol &ldquo;never swap into a pool under $50k&rdquo; and it saves that rule with your account. Every test result is saved too, so the next check starts
+            from your rules and your best settings, not from zero.
           </P>
-          <P>Same bot, same live CoinGecko feed. The only difference is the memory.</P>
+          <P>Sign in on your phone or laptop and your saved checks are there. Nothing to set up and no keys to manage.</P>
         </Row>
 
         {/* 5. Use cases */}
@@ -225,7 +209,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
             <Mark />
             <Kicker icon="hand-pointer">Try it</Kicker>
             <H2>Open your notebook</H2>
-            <P>Pick a username and a passcode. That&rsquo;s your account. Use the same ones on any device and your memory comes with you.</P>
+            <P>Pick a username and a passcode. That&rsquo;s your account. Use the same ones on any device and your saved checks come with you.</P>
           </div>
           <div className="grid md:grid-cols-2 gap-6 mt-8 max-w-4xl mx-auto items-start">
             <div className="fall" style={v(0, -2)}>
@@ -262,7 +246,7 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       <footer className="border-t border-dashed border-ink/30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-wrap gap-x-6 gap-y-2 text-[12.5px] text-ink-3 items-center">
           <span className="flex items-center gap-2">
-            <Walrus size={22} /> WhatIf.sol -- built on Playbook (Walrus Session 8) for CoinGecko Long Tail Hackathon
+            <BenchIcon simId="solana_preswap" size={22} /> WhatIf.sol -- built on Playbook for the CoinGecko Long Tail Hackathon
           </span>
           <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer" className="underline hover:text-ink">
             Powered by CoinGecko API
@@ -289,7 +273,7 @@ const STEPS: { icon: UiIconName; title: string; body: string; red?: boolean }[] 
   { icon: "magnifying-glass", title: "Search any token or wallet", body: "Type \"jup\" or \"bonk\", paste a mint address, or connect Phantom -- no raw explorer tabs." },
   { icon: "sliders", title: "Live CoinGecko & Solana data", body: "WhatIf.sol pulls pool depth, 30d OHLCV, holder share, and mint/freeze authority straight onto the dials." },
   { icon: "power-off", title: "Press the big red button", body: "Watch the deterministic simulation run. Pass or fail, you get plain-English reasons and a shareable Blink.", red: true },
-  { icon: "brain", title: "It remembers your limits", body: "Your safety rules (like min $50k liquidity) live on Walrus Memory so every future check starts with them." },
+  { icon: "brain", title: "It remembers your rules", body: "Your safety rules (like min $50k liquidity) are saved in My checks, so every future check starts with them." },
 ];
 
 /** The question each bench answers, for the drifting bench marquee. */
@@ -489,7 +473,7 @@ function HeroMock() {
             <Icon name="magnifying-glass" className="text-navy" /> Pre-Swap Safety Check
           </span>
           <span className="flex items-center gap-1.5 mono text-[10px] text-green">
-            <Walrus size={18} className="text-navy" /> MEMORY ON
+            <Icon name="list-check" className="text-navy" /> MY CHECKS
           </span>
         </div>
         <div className="flex flex-col gap-3">
@@ -540,44 +524,39 @@ const MEMS: { kind: string; color: string; text: string }[] = [
   { kind: "FAILURE", color: "text-red border-red", text: "Thin memecoin flagged: 68% whale share" },
 ];
 
-function WalrusDiagram() {
+function MyChecksDiagram() {
   return (
     <div className="relative sheet ink-box p-4 sm:p-5">
-      <div className="flex items-end justify-between gap-2">
+      <div className="flex items-end justify-around gap-2">
         {(["mobile-screen", "laptop"] as const).map((d, i) => (
           <div key={d} className="fall flex flex-col items-center gap-1 text-ink-2" style={v(i * 120, i ? 5 : -5)}>
             <Icon name={d} size={34} />
             <span className="hand text-[13px]">{i ? "your laptop" : "your phone"}</span>
           </div>
         ))}
-        <div className="fall flex flex-col items-center -mb-1" style={v(240, 0)}>
-          <Walrus size={96} className="text-navy wobble" />
-        </div>
       </div>
       <svg viewBox="0 0 300 40" className="w-full h-10 text-ink-3 my-1" aria-hidden>
         <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="4 5">
-          <path className="draw-in" pathLength={1} d="M30 4 C60 34 120 34 150 36" />
-          <path className="draw-in" pathLength={1} d="M110 4 C120 26 140 30 150 36" />
-          <path className="draw-in" pathLength={1} d="M250 4 C230 26 180 32 150 36" />
+          <path className="draw-in" pathLength={1} d="M80 4 C100 30 130 34 150 36" />
+          <path className="draw-in" pathLength={1} d="M220 4 C200 30 170 34 150 36" />
         </g>
       </svg>
       <div className="ink-box-soft bg-blue-soft/50 p-3 relative">
         <div className="flex items-center justify-between mb-2">
           <span className="hand text-[16px] flex items-center gap-2">
-            <Icon name="cubes" className="text-navy" /> Walrus Memory
+            <Icon name="list-check" className="text-navy" /> My checks
           </span>
-          <span className="mono text-[10px] text-ink-3">namespace whatif-amara</span>
+          <span className="mono text-[10px] text-ink-3">amara</span>
         </div>
         <ul className="flex flex-col gap-1.5">
           {MEMS.map((m, i) => (
             <li key={m.kind} className="fall sheet border border-ink/20 px-2 py-1.5 flex items-center gap-2 text-[13px]" style={v(450 + i * 220, i % 2 ? 7 : -7)}>
               <span className={`mono text-[9.5px] px-1 py-[2px] border rounded-[2px] tracking-wider shrink-0 ${m.color}`}>{m.kind}</span>
               <span className="text-ink-2">{m.text}</span>
-              <span className="ml-auto w-1.5 h-1.5 rounded-full bg-green shrink-0" title="stored on Walrus" />
             </li>
           ))}
         </ul>
-        <p className="text-[11.5px] text-ink-3 mt-2">Each memory is one short sentence, stored as a blob on Walrus.</p>
+        <p className="text-[11.5px] text-ink-3 mt-2">Each entry is one short sentence: a rule you set or a result you got.</p>
       </div>
     </div>
   );
@@ -932,32 +911,6 @@ function MarginDoodles() {
       </div>
       <div className="absolute top-[80%] right-[calc(50%-36rem-150px)] opacity-60">
         <Gear size={76} className="pb-turn-back" />
-      </div>
-    </div>
-  );
-}
-
-function Compare() {
-  return (
-    <div className="grid sm:grid-cols-2 gap-3 items-start">
-      <div className="fall sheet ink-box-soft border-dashed p-3 bg-sheet-2" style={v(0, -5)}>
-        <div className="flex items-center justify-between mb-2">
-          <span className="stamp text-[12px] text-ink-3">MEMORY OFF</span>
-          <KnifeSwitch size={34} className="text-ink-3" />
-        </div>
-        <p className="text-[14px] text-ink-2">
-          Hi! What token are you checking today, and how much slippage or liquidity risk are you comfortable with?
-        </p>
-        <p className="text-[12px] text-ink-3 mt-2 italic">...for the third time this week.</p>
-      </div>
-      <div className="fall sheet ink-box p-3" style={v(250, 5)}>
-        <div className="flex items-center justify-between mb-2">
-          <span className="stamp text-[12px] text-green">MEMORY ON</span>
-          <Walrus size={34} className="text-navy" />
-        </div>
-        <p className="text-[14px]">
-          Welcome back, Amara. Your safety floor is $50k liquidity with freeze authority revoked, and your SOL-USDC LP simulation beat holding by +$127. Ready to check this token?
-        </p>
       </div>
     </div>
   );

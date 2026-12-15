@@ -13,7 +13,7 @@ export type StorySceneId =
   | "coingecko_engine"
   | "lp_race"
   | "pay_rwa_hedge"
-  | "walrus_guardian"
+  | "my_checks"
   | "closing";
 
 const CARDINAL_ROTATE: Readonly<Record<"right" | "down" | "left" | "up", number>> = {
@@ -189,7 +189,7 @@ export function SceneBlindTrap() {
       </text>
       <rect x="228" y="200" width="168" height="19" rx="3" fill="#fbfaf6" stroke="#23336b" strokeWidth="1.2" />
       <text x="312" y="213" textAnchor="middle" fontSize="8" fontFamily="monospace" fontWeight="700" fill="#23336b">
-        FIX: AI Agent + Walrus
+        FIX: AI Agent + My checks
       </text>
     </NotebookFrame>
   );
@@ -220,7 +220,7 @@ export function SceneCoinGeckoEngine() {
         <rect x="12" y="132" width="128" height="40" rx="5" fill="#fbfaf6" stroke="#2e7d4f" strokeWidth="1.6" />
         <circle cx="28" cy="152" r="8" fill="#d97706" opacity="0.22" stroke="#d97706" strokeWidth="1.4" />
         <text x="42" y="148" fontSize="8.5" fontWeight="700" fill="#2e7d4f">
-          WALRUS + AI AGENT
+          MY CHECKS + AI AGENT
         </text>
         <text x="42" y="161" fontSize="7.8" fontFamily="monospace" fill="#1d1f24">
           Rules + Auto-Dials
@@ -368,11 +368,11 @@ export function ScenePayAndRwaHedge() {
   );
 }
 
-export function SceneWalrusGuardian() {
+export function SceneMyChecks() {
   return (
     <NotebookFrame>
       <text x="210" y="23" textAnchor="middle" fontSize="10" fontWeight="700" fill="#23336b">
-        PHANTOM WALLET EXPOSURE + CROSS-SESSION WALRUS VAULT
+        PHANTOM WALLET EXPOSURE + YOUR SAVED RULES
       </text>
 
       <rect x="12" y="38" width="148" height="184" rx="6" fill="#f2f1ec" stroke="#1d1f24" strokeWidth="1.8" />
@@ -404,7 +404,7 @@ export function SceneWalrusGuardian() {
 
       <rect x="238" y="38" width="170" height="184" rx="6" fill="#fff6c7" stroke="#23336b" strokeWidth="2" />
       <text x="323" y="58" textAnchor="middle" fontSize="9.2" fontWeight="700" fill="#23336b">
-        WALRUS SAFETY LEDGER
+        MY CHECKS
       </text>
       <circle cx="323" cy="84" r="13" fill="#23336b" opacity="0.12" stroke="#23336b" strokeWidth="1.4" />
       <circle cx="323" cy="81" r="3.5" fill="#23336b" />
@@ -420,10 +420,10 @@ export function SceneWalrusGuardian() {
         [WIN] SOL/USDC +$127
       </text>
       <text x="323" y="205" textAnchor="middle" fontSize="8.2" fill="#4a4f5a">
-        Recalled across every device
+        Saved with your account
       </text>
 
-      <InkPointer x={218} y={128} dir="right" label="SYNCED" tone="#23336b" />
+      <InkPointer x={218} y={128} dir="right" label="SAVED" tone="#23336b" />
     </NotebookFrame>
   );
 }
@@ -433,7 +433,7 @@ export function SceneClosingSummary() {
     { tag: "COINGECKO API", text: "Live pools, 30d OHLCV, token search, fiat FX & RWAs", tone: "border-green text-green bg-green/10" },
     { tag: "AI AGENT AUTOPILOT", text: "Natural-language checks drive real dials, math & rules", tone: "border-navy text-navy bg-navy-soft" },
     { tag: "ZERO-HALLUCINATION", text: "Deterministic sandboxed math separated from AI chat", tone: "border-red text-red bg-red/10" },
-    { tag: "SOLANA + WALRUS", text: "Mainnet RPC checks, Phantom connect, Blinks & memory", tone: "border-ink text-ink bg-note" },
+    { tag: "SOLANA + MY CHECKS", text: "Mainnet RPC checks, Phantom connect, Blinks & saved rules", tone: "border-ink text-ink bg-note" },
   ];
 
   const gallery = [
@@ -478,8 +478,8 @@ export function renderStoryScene(sceneId: StorySceneId) {
       return <SceneLpRace />;
     case "pay_rwa_hedge":
       return <ScenePayAndRwaHedge />;
-    case "walrus_guardian":
-      return <SceneWalrusGuardian />;
+    case "my_checks":
+      return <SceneMyChecks />;
     case "closing":
       return <SceneClosingSummary />;
   }

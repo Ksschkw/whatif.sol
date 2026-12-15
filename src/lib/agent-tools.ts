@@ -395,12 +395,12 @@ export async function runAutonomousAgentPipeline(options: {
         {
           stepId: nanoid(6),
           tool: "remember",
-          title: "Saved rule to Walrus Memory",
+          title: "Saved rule to My checks",
           detail: ruleSentence,
           status: "done",
         },
       ],
-      reply: `Saved to Walrus Memory: "${ruleSentence}" Every new sheet will automatically apply this safety limit.`,
+      reply: `Saved to My checks: "${ruleSentence}" Every new sheet will automatically apply this safety limit.`,
       rememberRule: { kind: "CONSTRAINT", sentence: ruleSentence },
     };
   }
@@ -516,7 +516,7 @@ export async function runAutonomousAgentPipeline(options: {
           status: "warn",
         },
       ],
-      reply: `Danger detected: $${buyUsd} into a $6,000 pool creates ~14% AMM slippage and Freeze Authority is still ACTIVE (creator can freeze wallets). Keep your Walrus minimum depth rule enforced.`,
+      reply: `Danger detected: $${buyUsd} into a $6,000 pool creates ~14% AMM slippage and Freeze Authority is still ACTIVE (creator can freeze wallets). Keep your minimum pool depth rule in place.`,
     };
   }
 

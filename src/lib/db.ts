@@ -5,12 +5,8 @@ import os from "os";
 import path from "path";
 
 /**
- * Tiny persistence layer for app state that is NOT memory:
- * users, chat threads, custom sims, and a local audit log of what we sent to Walrus Memory.
- *
- * Walrus Memory is the source of truth for what the bot *knows* about a user.
- * The memlog table only exists so the UI can show "what got remembered, when" —
- * the MemWal SDK has no "list memories" call.
+ * Tiny persistence layer: users, chat threads, AI-built benches, and "My checks"
+ * (the memlog table: saved rules, results and facts, see memory.ts).
  *
  * Backend: Postgres when DATABASE_URL is set, otherwise JSON file storage (.data/ locally, ephemeral /tmp on Vercel).
  */
@@ -19,8 +15,6 @@ export type User = {
   id: string;
   username: string;
   pass_hash: string;
-  memwal_account_id: string | null;
-  memwal_key_enc: string | null;
   created_at: string;
 };
 
@@ -41,8 +35,6 @@ export type MemLog = {
   kind: string;
   sim_id: string | null;
   text: string;
-  job_id: string | null;
-  blob_id: string | null;
   status: string;
   source: string;
   created_at: string;
@@ -90,8 +82,6 @@ async function ensureSchema() {
       id TEXT PRIMARY KEY,
       username TEXT UNIQUE NOT NULL,
       pass_hash TEXT NOT NULL,
-      memwal_account_id TEXT,
-      memwal_key_enc TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     )`;
     await sql`CREATE TABLE IF NOT EXISTS threads (
@@ -110,8 +100,6 @@ async function ensureSchema() {
       kind TEXT NOT NULL,
       sim_id TEXT,
       text TEXT NOT NULL,
-      job_id TEXT,
-      blob_id TEXT,
       status TEXT NOT NULL,
       source TEXT NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -238,7 +226,7 @@ export const db = {
   async getUserByName(username: string): Promise<User | null> {
     return withBackend(
       async (pg) => {
-        const rows = await pg`SELECT * FROM users WHERE username = ${username}`;
+        const rows = await pg`SELECT id, username, pass_hash, created_at FROM users WHERE username = ${username}`;
         return rows[0] ? iso(rows[0] as User) : null;
       },
       () => withFile((t) => t.users.find((u) => u.username === username) ?? null),
@@ -248,7 +236,7 @@ export const db = {
   async getUser(id: string): Promise<User | null> {
     return withBackend(
       async (pg) => {
-        const rows = await pg`SELECT * FROM users WHERE id = ${id}`;
+        const rows = await pg`SELECT id, username, pass_hash, created_at FROM users WHERE id = ${id}`;
         return rows[0] ? iso(rows[0] as User) : null;
       },
       () => withFile((t) => t.users.find((u) => u.id === id) ?? null),
@@ -258,8 +246,8 @@ export const db = {
   async createUser(u: Omit<User, "created_at">): Promise<User> {
     return withBackend(
       async (pg) => {
-        const rows = await pg`INSERT INTO users (id, username, pass_hash, memwal_account_id, memwal_key_enc)
-          VALUES (${u.id}, ${u.username}, ${u.pass_hash}, ${u.memwal_account_id}, ${u.memwal_key_enc})
+        const rows = await pg`INSERT INTO users (id, username, pass_hash)
+          VALUES (${u.id}, ${u.username}, ${u.pass_hash})
           RETURNING *`;
         return iso(rows[0] as User);
       },
@@ -268,22 +256,6 @@ export const db = {
           const user = { ...u, created_at: now() };
           t.users.push(user);
           return user;
-        }, true),
-    );
-  },
-
-  async updateUserMemwal(id: string, accountId: string | null, keyEnc: string | null) {
-    await withBackend(
-      async (pg) => {
-        await pg`UPDATE users SET memwal_account_id = ${accountId}, memwal_key_enc = ${keyEnc} WHERE id = ${id}`;
-      },
-      () =>
-        withFile((t) => {
-          const u = t.users.find((x) => x.id === id);
-          if (u) {
-            u.memwal_account_id = accountId;
-            u.memwal_key_enc = keyEnc;
-          }
         }, true),
     );
   },
@@ -371,9 +343,9 @@ export const db = {
   async addMemLog(m: Omit<MemLog, "created_at">): Promise<MemLog> {
     return withBackend(
       async (pg) => {
-        const rows = await pg`INSERT INTO memlog (id, user_id, kind, sim_id, text, job_id, blob_id, status, source)
-          VALUES (${m.id}, ${m.user_id}, ${m.kind}, ${m.sim_id}, ${m.text}, ${m.job_id}, ${m.blob_id}, ${m.status}, ${m.source})
-          RETURNING *`;
+        const rows = await pg`INSERT INTO memlog (id, user_id, kind, sim_id, text, status, source)
+          VALUES (${m.id}, ${m.user_id}, ${m.kind}, ${m.sim_id}, ${m.text}, ${m.status}, ${m.source})
+          RETURNING id, user_id, kind, sim_id, text, status, source, created_at`;
         return iso(rows[0] as MemLog);
       },
       () =>
@@ -385,27 +357,10 @@ export const db = {
     );
   },
 
-  async updateMemLog(id: string, patch: Partial<Pick<MemLog, "status" | "blob_id" | "job_id">>) {
-    await withBackend(
-      async (pg) => {
-        await pg`UPDATE memlog SET
-          status = COALESCE(${patch.status ?? null}, status),
-          blob_id = COALESCE(${patch.blob_id ?? null}, blob_id),
-          job_id = COALESCE(${patch.job_id ?? null}, job_id)
-          WHERE id = ${id}`;
-      },
-      () =>
-        withFile((t) => {
-          const row = t.memlog.find((x) => x.id === id);
-          if (row) Object.assign(row, Object.fromEntries(Object.entries(patch).filter(([, v]) => v != null)));
-        }, true),
-    );
-  },
-
   async listMemLog(userId: string, limit = 200): Promise<MemLog[]> {
     return withBackend(
       async (pg) => {
-        const rows = await pg`SELECT * FROM memlog WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT ${limit}`;
+        const rows = await pg`SELECT id, user_id, kind, sim_id, text, status, source, created_at FROM memlog WHERE user_id = ${userId} ORDER BY created_at DESC LIMIT ${limit}`;
         return rows.map((r) => iso(r as MemLog));
       },
       () =>

@@ -14,14 +14,9 @@ const STEPS: Step[] = [
   { target: "bench", title: "Watch the simulation", body: "Your swap, pool, or wallet is drawn on graph paper. When you test it, you see slippage, fees, impermanent loss, and rug flags clearly." },
   { target: "controls", title: "Turn the dials", body: "Drag the dials and sliders to test bigger trades, whale concentration, or market drops without risking a cent." },
   { target: "run", title: "Press the big red button", body: "It runs the deterministic test. Pass or fail, WhatIf.sol tells you why in plain words and what to check next." },
-  {
-    target: "memory",
-    title: "Memory: on or off",
-    body: "With Walrus Memory ON, WhatIf.sol remembers your safety rules (like min liquidity) across sessions and devices. Flip it OFF to compare.",
-  },
   // phones: sheets and the memory ledger live in the menu
   { target: "menu", title: "Your sheets and memories", body: "Open the menu to switch sheets, start a new one, or inspect everything WhatIf.sol remembers about you." },
-  { target: "ledger", title: "What it remembers", body: "Every saved rule and test result is listed here. A green dot means it is safely stored on Walrus Memory." },
+  { target: "ledger", title: "My checks", body: "Every rule you set (like a minimum pool size) and every test result is saved here, so your next check starts with them." },
   { target: "new-sheet", title: "Pick a bench or invent one", body: "Switch between Pre-Swap Safety Check, LP vs Holding, Wallet Digest, Pay Any Token & RWAs, or invent a new simulation." },
 ];
 

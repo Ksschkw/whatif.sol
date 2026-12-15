@@ -9,7 +9,7 @@ const mono = JetBrains_Mono({ variable: "--font-jb", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: "WhatIf.sol: plain-English Solana workbench powered by CoinGecko API",
   description:
-    "Check Solana swaps for rug risk and slippage, test DEX liquidity pools, stress-test your wallet, and simulate RWAs in plain English with CoinGecko data and Walrus Memory.",
+    "Check Solana swaps for rug risk and slippage, test DEX liquidity pools, stress-test your wallet, and simulate RWAs in plain English with live CoinGecko data.",
   icons: {
     icon: "/brand/whatif-logo.jpg",
   },

@@ -1,5 +1,5 @@
 /**
- * Pre-populated realistic workspace threads, transcripts, and Walrus memories
+ * Pre-populated realistic workspace threads, transcripts, and saved checks
  * so Demo & Live Explorer mode opens directly as a complete signed-in session.
  */
 
@@ -18,7 +18,6 @@ export interface DemoMemoryRow {
   readonly kind: string;
   readonly sim_id: string | null;
   readonly text: string;
-  readonly blob_id: string | null;
   readonly status: "pending" | "done" | "failed";
   readonly created_at: string;
 }
@@ -29,7 +28,6 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     kind: "CONSTRAINT",
     sim_id: "solana_preswap",
     text: "[CONSTRAINT] Reject any Solana token pool below $50,000 liquidity or active Freeze Authority.",
-    blob_id: "walrus-blob-98a4f2",
     status: "done",
     created_at: "2026-12-14T18:10:00Z",
   },
@@ -38,7 +36,6 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     kind: "WIN",
     sim_id: "solana_lp",
     text: "[WIN] Raydium SOL/USDC 0.25% pool generated +$150 fees vs -$23 IL (+$127 net ahead) at -35% SOL.",
-    blob_id: "walrus-blob-71c9d8",
     status: "done",
     created_at: "2026-12-14T19:22:00Z",
   },
@@ -47,7 +44,6 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     kind: "CONSTRAINT",
     sim_id: "solana_wallet",
     text: "[CONSTRAINT] Maintain emergency wallet floor >= $1,800 USD under a -35% SOL crash.",
-    blob_id: "walrus-blob-33b2e1",
     status: "done",
     created_at: "2026-12-14T20:05:00Z",
   },
@@ -56,7 +52,6 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     kind: "INSIGHT",
     sim_id: "solana_rwa",
     text: "[INSIGHT] Live EUR 120 checkout settles ~$128.88 USDC cleanly when pool depth exceeds $120k.",
-    blob_id: "walrus-blob-12e5a9",
     status: "done",
     created_at: "2026-12-14T21:40:00Z",
   },
@@ -65,7 +60,6 @@ export const DEMO_MEMORIES: readonly DemoMemoryRow[] = [
     kind: "FAILURE",
     sim_id: "solana_preswap",
     text: "[FAILURE] Blocked $500 swap into thin $6k meme pool (14.2% slippage and Freeze Authority active).",
-    blob_id: "walrus-blob-55f8c3",
     status: "done",
     created_at: "2026-12-15T00:15:00Z",
   },
@@ -122,7 +116,7 @@ export const DEMO_MESSAGES_BY_THREAD: Readonly<Record<string, UIMessage[]>> = {
         } as never,
         {
           type: "text",
-          text: "Welcome back, kossy.sol. I applied your $50k minimum pool rule from Walrus Memory and loaded live CoinGecko + Solana RPC checks.",
+          text: "Welcome back, kossy.sol. I applied your $50k minimum pool rule from My checks and loaded live CoinGecko + Solana RPC checks.",
         },
       ],
     },
@@ -150,7 +144,7 @@ export const DEMO_MESSAGES_BY_THREAD: Readonly<Record<string, UIMessage[]>> = {
                 stepId: "st-2",
                 tool: "set_dials",
                 title: "Deterministic Slippage Verified",
-                detail: "$250 trade impact: ~0.11% slippage. Meets every Walrus safety limit.",
+                detail: "$250 trade impact: ~0.11% slippage. Meets every saved safety limit.",
                 status: "done",
               },
             ],
@@ -250,7 +244,7 @@ export const DEMO_MESSAGES_BY_THREAD: Readonly<Record<string, UIMessage[]>> = {
                 stepId: "wal-1",
                 tool: "inspect_wallet_exposure",
                 title: "Wallet Shock Simulation (-35% SOL)",
-                detail: "Ending value ~$1,788–$1,806 depending on long-tail downside beta vs $1,800 Walrus floor.",
+                detail: "Ending value ~$1,788–$1,806 depending on long-tail downside beta vs your $1,800 floor.",
                 status: "done",
               },
             ],

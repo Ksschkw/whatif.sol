@@ -46,7 +46,7 @@ export async function userSims(user: User): Promise<SimDef[]> {
 }
 
 /**
- * What Walrus Memory knows that should shape a new or changed bench: the request itself, plus who the person is
+ * What the saved checks say that should shape a new or changed bench: the request itself, plus who the person is
  * (location, currency, level), their preferences, and the limits and equipment they have. Facts about the person
  * always count; results and lessons from other benches only when they're clearly about this request.
  */
@@ -63,7 +63,7 @@ export async function memoriesForBuild(user: User, text: string): Promise<Parsed
     .flatMap((s) => (s.status === "fulfilled" ? s.value : []))
     .sort((a, b) => b.relevance - a.relevance)
     .filter((m) => {
-      const key = m.blobId || m.text;
+      const key = m.id || m.text;
       if (seen.has(key)) return false;
       seen.add(key);
       // a constraint tied to another bench (e.g. a stick budget) only counts if it's clearly about this request
@@ -85,7 +85,7 @@ async function buildContext(user: User, text: string, memoryOn: boolean | undefi
   return { context: lines.length ? lines.join("\n") : undefined, used: mems.map((m) => m.sentence) };
 }
 
-/** Build a new bench from a plain-language request, shaped by what Walrus Memory knows, save it, and note it in memory. */
+/** Build a new bench from a plain-language request, shaped by the person's saved checks, save it, and note it in memory. */
 export async function createCustomSim(user: User, request: string, opts: { context?: string; memoryOn?: boolean } = {}) {
   const started = Date.now();
   const { context, used } = await buildContext(user, request, opts.memoryOn, opts.context);
@@ -114,7 +114,7 @@ export async function createCustomSim(user: User, request: string, opts: { conte
     version: row.version,
     ms: Date.now() - started,
     attempts: gen.attempts,
-    /** Walrus memories that shaped this build (shown to the person, so they can see memory doing the work). */
+    /** Saved checks that shaped this build (shown to the person, so they can see memory doing the work). */
     memories: used,
     /** Problems the builder couldn't fix within its attempts (usually empty). */
     issues: gen.issues,

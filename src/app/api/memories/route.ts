@@ -1,35 +1,16 @@
 import { z } from "zod";
 import { errorResponse, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { MEMORY_KINDS, memoryCount, memoryFor, remember } from "@/lib/memory";
+import { MEMORY_KINDS, remember } from "@/lib/memory";
 import { sanitizeParams } from "@/lib/sims";
 import { resolveSim } from "@/lib/sims-server";
 
-/** Audit log of what this user has sent to Walrus Memory, plus the relayer's own count. */
+/** "My checks": this person's saved rules, results and facts, newest first. */
 export async function GET() {
   try {
     const user = await requireUser();
     const rows = await db.listMemLog(user.id, 300);
-
-    // Refresh any jobs that were still pending when their request ended.
-    const pending = rows.filter((r) => r.job_id && r.status !== "done" && r.status !== "failed").slice(0, 10);
-    if (pending.length) {
-      const { client, mode } = await memoryFor(user);
-      if (mode !== "mock") {
-        await Promise.allSettled(
-          pending.map(async (r) => {
-            const s = await client.getRememberStatus(r.job_id!);
-            if (s.status !== r.status || s.blob_id) {
-              r.status = s.status === "done" ? "done" : s.status;
-              r.blob_id = s.blob_id ?? r.blob_id;
-              await db.updateMemLog(r.id, { status: r.status, blob_id: r.blob_id ?? undefined });
-            }
-          }),
-        );
-      }
-    }
-
-    return Response.json({ memories: rows, walrusCount: await memoryCount(user) });
+    return Response.json({ memories: rows, count: rows.filter((r) => r.status !== "failed").length });
   } catch (e) {
     return errorResponse(e);
   }

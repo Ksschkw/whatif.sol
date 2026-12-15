@@ -75,7 +75,7 @@ export async function POST(req: Request) {
         let testBudget = lastUserText.startsWith("[test]") ? 0 : 1;
         let builtThisTurn = false;
 
-        // 1) Recall from Walrus Memory before the model says anything.
+        // 1) Look up the person's saved checks before the model says anything.
         let recalled: ParsedMemory[] = [];
         let recallError: string | null = null;
         if (memoryOn) {
@@ -88,7 +88,7 @@ export async function POST(req: Request) {
             ]);
             const seen = new Set<string>();
             recalled = [...rules, ...byMessage].filter((m) => {
-              const k = m.blobId || m.text;
+              const k = m.id || m.text;
               if (seen.has(k)) return false;
               seen.add(k);
               // keep memories for this bench, general ones, and anything clearly relevant
@@ -275,7 +275,7 @@ export async function POST(req: Request) {
             ? {
                 remember: tool({
                   description:
-                    "Save ONE durable fact about this person to their Walrus Memory: a constraint, goal, preference, profile fact, or general insight. Not test results.",
+                    "Save ONE durable fact about this person to their saved checks: a constraint, goal, preference, profile fact, or general insight. Not test results.",
                   inputSchema: z.object({
                     kind: z.enum(["CONSTRAINT", "GOAL", "PREF", "PROFILE", "INSIGHT"]),
                     sentence: z.string().min(8).max(400).describe("one clear third-person sentence with numbers and units"),
@@ -301,7 +301,7 @@ export async function POST(req: Request) {
                   },
                 }),
                 recall: tool({
-                  description: "Search this person's Walrus Memory for something specific.",
+                  description: "Search this person's saved checks for something specific.",
                   inputSchema: z.object({ query: z.string() }),
                   execute: async ({ query }) => {
                     const hits = await recall(user, query, { limit: 6 });

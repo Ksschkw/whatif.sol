@@ -7,7 +7,7 @@ import type { SimResult } from "@/lib/protocol";
 import { buildSimDoc } from "@/lib/sim-doc";
 import { CATEGORIES, SIMS, defaultParams, getSim, registerCustomSims, sanitizeParams, type ParamValue, type SimDef, type SimPreset } from "@/lib/sims";
 import ChatPanel, { type ChatApi, type ChatBody } from "./ChatPanel";
-import { Atom, BenchIcon, Compass, Flask, Gear, MagicFlask, SetSquare, SketchDefs, Walrus } from "./Doodles";
+import { Atom, BenchIcon, Compass, Flask, Gear, MagicFlask, SetSquare, SketchDefs } from "./Doodles";
 import EmailSignup from "./EmailSignup";
 import Icon from "./Icon";
 import type { UiIconName } from "./ui-icons";
@@ -17,8 +17,8 @@ import Tour from "./Tour";
 import Workbench from "./Workbench";
 
 type ThreadRow = { id: string; title: string; sim_id: string; memory_on: boolean; updated_at: string };
-type MemRow = { id: string; kind: string; sim_id: string | null; text: string; status: string; source: string; blob_id: string | null; created_at: string };
-type Me = { user: { id: string; username: string }; memory: { mode: "shared" | "own" | "mock"; namespace: string }; model: string };
+type MemRow = { id: string; kind: string; sim_id: string | null; text: string; status: string; source: string; created_at: string };
+type Me = { user: { id: string; username: string }; model: string };
 
 const SUGGESTIONS: Record<string, string[]> = {
   solana_preswap: [
@@ -116,14 +116,15 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
   const [dials, setDials] = useState<Record<string, ParamValue>>(defaultParams(SIMS[0].params));
   const [flashKeys, setFlashKeys] = useState<string[]>([]);
   const [runSignal, setRunSignal] = useState(0);
-  const [memoryOn, setMemoryOn] = useState(true);
+  // Saved checks are always on. Old threads may still carry memory_on=false from before.
+  const memoryOn = true;
   const [theme, setTheme] = useState<"light" | "dark">("light");
   const [memories, setMemories] = useState<MemRow[]>(() =>
     sandbox
-      ? DEMO_MEMORIES.map((m) => ({ ...m, source: "walrus" }))
+      ? DEMO_MEMORIES.map((m) => ({ ...m, source: "demo" }))
       : [],
   );
-  const [walrusCount, setWalrusCount] = useState<number | null>(() => (sandbox ? DEMO_MEMORIES.length : null));
+  const [checkCount, setCheckCount] = useState<number | null>(() => (sandbox ? DEMO_MEMORIES.length : null));
   const [picker, setPicker] = useState(false);
   const [loading, setLoading] = useState<string | null>(sandbox ? null : "Opening your notebook…");
   const [settings, setSettings] = useState<SettingsTab | null>(null);
@@ -226,7 +227,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
     refreshMemories();
     const used = (r.memories ?? []) as string[];
     if (used.length)
-      notify(`Built with ${used.length} thing${used.length > 1 ? "s" : ""} Walrus Memory knows about you: ${used.slice(0, 3).map((m) => `“${m.length > 70 ? m.slice(0, 70) + "…" : m}”`).join(", ")}${used.length > 3 ? "…" : ""}`);
+      notify(`Built with ${used.length} thing${used.length > 1 ? "s" : ""} from your saved checks: ${used.slice(0, 3).map((m) => `“${m.length > 70 ? m.slice(0, 70) + "…" : m}”`).join(", ")}${used.length > 3 ? "…" : ""}`);
   }
 
   // ---------------------------------------------------------------- first-run walkthrough
@@ -275,7 +276,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
     try {
       const r = await fetch("/api/memories").then((r) => r.json());
       setMemories(r.memories ?? []);
-      setWalrusCount(r.walrusCount ?? null);
+      setCheckCount(r.count ?? null);
     } catch {}
   }, []);
 
@@ -338,7 +339,7 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
       setMobileTab("bench");
       return;
     }
-    setLoading(memoryOn ? "Recalling what I know about you from Walrus Memory…" : "Fresh sheet, no memory…");
+    setLoading("Looking through your saved checks...");
     try {
       const { thread } = await fetch("/api/threads", {
         method: "POST",
@@ -450,9 +451,9 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
           body: JSON.stringify({ kind: "sim_result", simId, params, result }),
         }).then((r) => r.json());
         memoryNote = r.stored
-          ? `📌 Saved to Walrus Memory as ${result.passed ? "a new personal best" : "a failure lesson"}.`
+          ? `Saved to My checks as ${result.passed ? "a new personal best" : "a lesson to avoid"}.`
           : r.reason
-            ? `Not saved to memory: ${r.reason}.`
+            ? `Not saved to My checks: ${r.reason}.`
             : undefined;
         refreshMemories();
       } catch {}
@@ -471,14 +472,6 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
     }
     const next = pendingTests.current.shift()!;
     api.send(next.text, next.body);
-  }
-
-  // ---------------------------------------------------------------- memory switch
-  function toggleMemory() {
-    const next = !memoryOn;
-    setMemoryOn(next);
-    writeLS("pb-memory", next ? "on" : "off");
-    notify(next ? "Walrus Memory is ON. Open a new sheet to see it recall you." : "Walrus Memory is OFF (amnesia mode). Open a new sheet to compare.", true);
   }
 
   useEffect(() => {
@@ -528,7 +521,6 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
         <button onClick={() => setTour(true)} className="hidden min-[420px]:flex w-8 h-8 items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-note shrink-0" title="How to use WhatIf.sol" aria-label="Show the walkthrough">
           <Icon name="circle-question" size={18} />
         </button>
-        <MemorySwitch on={memoryOn} onToggle={toggleMemory} mode={me?.memory.mode} />
         <button onClick={() => setSettings("about")} className="hidden sm:flex w-8 h-8 items-center justify-center rounded-full text-ink-2 hover:text-ink hover:bg-note shrink-0" title="Settings" aria-label="Settings">
           <Icon name="gear" size={18} />
         </button>
@@ -577,22 +569,22 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
           <div className="border-t border-dashed border-ink/30 mx-3" />
           <div data-tour="ledger" className="flex flex-col min-h-0 flex-1">
           <div className="px-3 pt-2 flex items-baseline justify-between">
-            <span className="hand text-[13px] text-ink-3 uppercase tracking-wider">Memory ledger</span>
+            <span className="hand text-[13px] text-ink-3 uppercase tracking-wider">My checks</span>
             <button onClick={refreshMemories} className="mono text-[10px] text-ink-3 hover:text-ink" title="refresh">
               ↻
             </button>
           </div>
           <div className="px-3 pb-1 text-[12.5px] text-ink-2">
-            <span className="mono text-[20px] text-navy">{walrusCount ?? memories.filter((m) => m.status !== "failed").length}</span>{" "}
-            memories on Walrus
-            {!sandbox && me?.memory.mode === "mock" && <span className="block mono text-[10px] text-amber">local mock: add MemWal keys to .env.local</span>}
+            <span className="mono text-[20px] text-navy">{checkCount ?? memories.filter((m) => m.status !== "failed").length}</span>{" "}
+            saved rules and results
+            {!memories.length && <span className="block text-[11.5px] text-ink-3">Run a check or tell the chat a rule, like &ldquo;never swap into a pool under $50k&rdquo;.</span>}
           </div>
           <ul className="flex-1 overflow-y-auto px-3 pb-3 flex flex-col gap-1.5 min-h-0">
             {memories.slice(0, 60).map((m) => (
-              <li key={m.id} className="text-[12px] leading-snug flex gap-1.5 items-start" title={m.blob_id ? `Walrus blob ${m.blob_id}` : m.status}>
+              <li key={m.id} className="text-[12px] leading-snug flex gap-1.5 items-start" title={new Date(m.created_at).toLocaleString()}>
                 <span
                   className={`mt-1 w-1.5 h-1.5 rounded-full shrink-0 ${
-                    m.status === "done" ? "bg-green" : m.status === "failed" ? "bg-red" : "bg-amber pulse"
+                    m.status === "failed" ? "bg-red" : m.kind === "FAILURE" ? "bg-amber" : "bg-green"
                   }`}
                 />
                 <div className="min-w-0">
@@ -686,11 +678,10 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
                     text: `[${rule.kind}] ${rule.sentence}`,
                     status: "done",
                     source: "agent",
-                    blob_id: `walrus-${Math.random().toString(16).slice(2, 8)}`,
                     created_at: new Date().toISOString(),
                   };
                   setMemories((prev) => [nextRow, ...prev]);
-                  setWalrusCount((c) => (c ?? memories.length) + 1);
+                  setCheckCount((c) => (c ?? memories.length) + 1);
                 }}
                 onFinished={() => {
                   refreshThreads();
@@ -746,10 +737,6 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
           onApplyDials={(targetSimId, params, runTest) =>
             applyDials({ simId: targetSimId, params, runTest: Boolean(runTest) })
           }
-          onToggleMemory={(nextOn) => {
-            setMemoryOn(nextOn);
-            writeLS("pb-memory", nextOn ? "on" : "off");
-          }}
         />
       )}
       {settings && me && (
@@ -789,39 +776,6 @@ export default function App({ sandbox = false, autoDemo = false }: { sandbox?: b
         </div>
       )}
     </div>
-  );
-}
-
-function MemorySwitch({ on, onToggle, mode }: { on: boolean; onToggle: () => void; mode?: string }) {
-  return (
-    <button
-      data-tour="memory"
-      onClick={onToggle}
-      role="switch"
-      aria-checked={on}
-      className="flex items-center gap-1.5 sm:gap-2 px-1.5 sm:px-2 py-1 border-[1.5px] border-ink rounded-[4px] bg-sheet shadow-[2px_2px_0_var(--shadow)] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none shrink-0"
-      title="Kill switch: turn Walrus Memory off to see how the bot behaves without it"
-      aria-label={`Walrus Memory ${on ? "on" : "off"}`}
-    >
-      <Walrus size={22} className={`hidden min-[400px]:block ${on ? "text-navy" : "text-ink-3"}`} />
-      <svg viewBox="0 0 44 24" className="w-9 sm:w-10 h-6 text-ink" aria-hidden>
-        <g stroke="currentColor" fill="none" strokeLinecap="round">
-          <rect x="2" y="15" width="40" height="7" rx="1.5" fill="url(#pb-hatch)" strokeWidth="1.3" />
-          <path d="M8 15 V11 M34 15 V11" strokeWidth="1.5" />
-          <g style={{ transition: "transform .25s cubic-bezier(.5,1.6,.5,1)", transformOrigin: "8px 12px", transform: `rotate(${on ? 0 : -50}deg)` }}>
-            <path d="M8 12 H35" strokeWidth="2.6" />
-            <rect x="32" y="4" width="8" height="7" rx="2.5" fill={on ? "var(--green)" : "var(--sheet)"} strokeWidth="1.3" />
-          </g>
-        </g>
-      </svg>
-      <span className="flex flex-col items-start leading-none">
-        <span className="hidden sm:inline mono text-[9px] text-ink-3 tracking-widest">WALRUS MEMORY</span>
-        <span className={`mono text-[12px] font-semibold ${on ? "text-green" : "text-red"}`}>
-          {on ? "● ON" : "○ OFF"}
-          {mode === "own" && on && <span className="text-ink-3 font-normal"> · own acct</span>}
-        </span>
-      </span>
-    </button>
   );
 }
 
@@ -915,9 +869,7 @@ function BenchPicker({
             )}
           </div>
           <p className="text-ink-2 text-[13.5px]">
-            {memoryOn
-              ? "Memory is ON: I'll recall your limits, best builds and past failures for this bench, and set the dials to your best result."
-              : "Memory is OFF: you'll get a blank bench and a bot that doesn't know you."}
+            Each check answers one plain question. Your saved rules and best results set the dials for you.
           </p>
         </div>
 
@@ -937,7 +889,7 @@ function BenchPicker({
               <div className="flex items-center gap-3 py-4 px-1">
                 <Gear size={40} className="text-navy animate-spin [animation-duration:3s] shrink-0" />
                 <div>
-                  <p className="hand text-[17px]">{stage === 0 && memoryOn ? "Recalling what Walrus Memory knows about you…" : BUILD_STAGES[stage]}</p>
+                  <p className="hand text-[17px]">{stage === 0 ? "Looking through your saved checks..." : BUILD_STAGES[stage]}</p>
                   <p className="text-[12.5px] text-ink-3 italic line-clamp-2">“{idea}”</p>
                 </div>
               </div>
@@ -1051,7 +1003,7 @@ function HowBenchesWork() {
         </p>
         <p>
           <b>AI-built benches</b> are written on the spot from your description: the AI picks the dials and the pass rule and writes the simulation
-          code. With memory on, it first recalls what Walrus Memory knows about you (where you are, your currency, the equipment and limits
+          code. It first looks through your saved checks (where you are, your currency, the equipment and limits
           you&rsquo;ve mentioned) and builds those in as the defaults and targets. Before you see it, the code is test-run on our server: it has to
           start, finish an animated test, react to every dial, keep its labels from overlapping and give believable numbers. If it crashes in
           your browser, the AI repairs it. Great for quick what-ifs; double-check the numbers before
@@ -1086,25 +1038,9 @@ function Settings({
   onTour: () => void;
   onClose: () => void;
 }) {
-  const [accountId, setAccountId] = useState("");
-  const [key, setKey] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  async function save(clear = false) {
-    setBusy(true);
-    setMsg(null);
-    const r = await fetch("/api/settings", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(clear ? { memwalAccountId: null, memwalKey: null } : { memwalAccountId: accountId, memwalKey: key }),
-    }).then((r) => r.json());
-    setBusy(false);
-    if (r.error) setMsg(r.error);
-    else location.reload();
-  }
   const tabs: [SettingsTab, string][] = [
     ["about", "About"],
-    ["account", "Account & memory"],
+    ["account", "Account"],
     ["look", "Look"],
   ];
   return (
@@ -1135,7 +1071,7 @@ function Settings({
           {tab === "about" && (
             <>
               <p className="text-[14px] text-ink-2">
-                A plain-English Solana what-if workbench powered by CoinGecko API and Walrus Memory. Test swaps, LPs, wallets, and RWAs before you spend a cent.
+                A plain-English Solana what-if workbench powered by CoinGecko API. Check swaps, pools, wallets and payments before you spend a cent.
               </p>
               <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="ink-box-soft bg-note/60 p-3 flex items-center gap-3 hover:bg-note group">
                 <span className="w-10 h-10 rounded-full bg-ink text-sheet flex items-center justify-center shrink-0">
@@ -1171,7 +1107,7 @@ function Settings({
                 <a href="https://fontawesome.com" target="_blank" rel="noreferrer" className="underline">
                   Font Awesome Free
                 </a>{" "}
-                (CC BY 4.0). Built on Playbook (Walrus Session 8) and extended for CoinGecko Long Tail Hackathon (Consumer Track).
+                (CC BY 4.0). Built on Playbook and extended for the CoinGecko Long Tail Hackathon (Consumer Track).
               </p>
             </>
           )}
@@ -1181,38 +1117,11 @@ function Settings({
               <dl className="text-[13px] grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
                 <dt className="text-ink-3">Signed in as</dt>
                 <dd className="hand text-[15px]">{me.user.username}</dd>
-                <dt className="text-ink-3">Memory account</dt>
-                <dd>{me.memory.mode === "own" ? "your own Walrus Memory account" : me.memory.mode === "shared" ? "WhatIf.sol shared account" : "local mock (no MemWal keys set)"}</dd>
-                <dt className="text-ink-3">Namespace</dt>
-                <dd className="mono break-all">{me.memory.namespace}</dd>
+                <dt className="text-ink-3">Saved checks</dt>
+                <dd>kept with your account in the WhatIf.sol database</dd>
                 <dt className="text-ink-3">Model</dt>
                 <dd className="mono break-all">{me.model}</dd>
               </dl>
-              <section>
-                <h3 className="hand text-lg">Bring your own Walrus Memory</h3>
-                <p className="text-[13px] text-ink-2 mb-2">
-                  Create an account at{" "}
-                  <a href="https://memory.walrus.xyz" target="_blank" rel="noreferrer" className="underline text-blue">
-                    memory.walrus.xyz
-                  </a>{" "}
-                  and paste the account ID and delegate key. New memories will go to your account (namespace <span className="mono">playbook</span>).
-                </p>
-                <div className="flex flex-col gap-2">
-                  <input value={accountId} onChange={(e) => setAccountId(e.target.value)} placeholder="Account ID (0x…)" className="mono text-[13px] bg-transparent border-b-[1.5px] border-ink/50 outline-none py-1" />
-                  <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="Delegate private key" className="mono text-[13px] bg-transparent border-b-[1.5px] border-ink/50 outline-none py-1" />
-                </div>
-                {msg && <p className="text-red text-[13px] mt-2">{msg}</p>}
-                <div className="flex gap-2 mt-3 flex-wrap">
-                  <button disabled={busy || !accountId || !key} onClick={() => save()} className="btn-ink px-3 py-1">
-                    {busy ? "checking…" : "Use my account"}
-                  </button>
-                  {me.memory.mode === "own" && (
-                    <button disabled={busy} onClick={() => save(true)} className="btn-ink px-3 py-1">
-                      Switch back to shared
-                    </button>
-                  )}
-                </div>
-              </section>
               <button
                 onClick={async () => {
                   await fetch("/api/auth/logout", { method: "POST" });

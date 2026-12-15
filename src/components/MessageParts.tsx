@@ -34,14 +34,14 @@ export function Markdown({ text }: { text: string }) {
   );
 }
 
-/** Opening card of a sheet: what Walrus Memory gave us (or amnesia mode). */
+/** Opening card of a sheet: what the saved checks gave us. */
 export function BootstrapCard({ data }: { data: { memoryOn: boolean; ms?: number; memories: MemItem[]; preset: { sentence: string } | null; errors?: string[] } }) {
   const [open, setOpen] = useState(false);
   if (!data.memoryOn)
     return (
       <div className="ink-box-soft border-dashed bg-sheet-2 px-3 py-2 mb-2 flex items-center gap-3">
-        <span className="stamp text-[13px] text-ink-3">AMNESIA MODE</span>
-        <span className="text-[13px] text-ink-2">Walrus Memory is switched off. The bot starts from zero, like most chatbots.</span>
+        <span className="stamp text-[13px] text-ink-3">FRESH SHEET</span>
+        <span className="text-[13px] text-ink-2">This sheet was started without your saved checks.</span>
       </div>
     );
   return (
@@ -50,8 +50,8 @@ export function BootstrapCard({ data }: { data: { memoryOn: boolean; ms?: number
         <span className="stamp text-[13px] text-blue">RECALLED</span>
         <span className="text-[13px] text-ink-2 flex-1">
           {data.memories.length
-            ? `${data.memories.length} memories from Walrus Memory${data.ms ? ` · ${(data.ms / 1000).toFixed(1)}s` : ""}`
-            : "No memories for this bench yet. Anything you tell me gets saved."}
+            ? `${data.memories.length} saved check${data.memories.length === 1 ? "" : "s"} applied`
+            : "No saved checks here yet. Rules you tell me and test results get saved."}
         </span>
         {data.memories.length > 0 && <span className="hand text-[13px] text-ink-3">{open ? "hide" : "show"}</span>}
       </button>
@@ -77,7 +77,7 @@ export function BootstrapCard({ data }: { data: { memoryOn: boolean; ms?: number
 export function RecallLine({ data }: { data: { status: string; ms?: number; error?: string | null; items?: MemItem[] } }) {
   const [open, setOpen] = useState(false);
   if (data.status === "recalling")
-    return <div className="hand text-[13px] text-blue pulse mb-1">searching Walrus Memory…</div>;
+    return <div className="hand text-[13px] text-blue pulse mb-1">looking through your saved checks...</div>;
   if (data.status === "error") return <div className="mono text-[12px] text-amber mb-1">memory recall failed: {data.error}</div>;
   const n = data.items?.length ?? 0;
   return (
@@ -142,7 +142,7 @@ export function ToolCard({ part }: { part: ToolPart }) {
       <div className="my-1.5 flex items-start gap-2 bg-note px-3 py-2 rounded-[2px] shadow-[2px_2px_0_var(--shadow)] -rotate-[0.4deg] border border-ink/20">
         <span className="hand text-[14px] shrink-0">📌</span>
         <div className="text-[13px]">
-          <span className="hand text-[14px] mr-1">{saved ? "Saved to Walrus Memory:" : err || (done && !out.saved) ? "Couldn't save:" : "Saving…"}</span>
+          <span className="hand text-[14px] mr-1">{saved ? "Saved to My checks:" : err || (done && !out.saved) ? "Couldn't save:" : "Saving…"}</span>
           <span className="text-ink-2">{String(part.input?.sentence ?? "")}</span>
           {done && !out.saved && <span className="block mono text-[11px] text-red">{String(out.error ?? "")}</span>}
         </div>

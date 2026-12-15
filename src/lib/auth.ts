@@ -1,7 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from "crypto";
 import { db, type User } from "./db";
 
 const COOKIE = "playbook_session";
@@ -64,22 +63,4 @@ export function errorResponse(e: unknown) {
   if (e instanceof HttpError) return Response.json({ error: e.message }, { status: e.status });
   console.error(e);
   return Response.json({ error: e instanceof Error ? e.message : "Server error" }, { status: 500 });
-}
-
-// --- encryption for bring-your-own MemWal delegate keys (AES-256-GCM, key derived from AUTH_SECRET) ---
-
-const encKey = () => createHash("sha256").update("memwal-key:" + secret()).digest();
-
-export function encryptSecret(plain: string): string {
-  const iv = randomBytes(12);
-  const c = createCipheriv("aes-256-gcm", encKey(), iv);
-  const enc = Buffer.concat([c.update(plain, "utf8"), c.final()]);
-  return [iv, c.getAuthTag(), enc].map((b) => b.toString("base64")).join(".");
-}
-
-export function decryptSecret(blob: string): string {
-  const [iv, tag, enc] = blob.split(".").map((s) => Buffer.from(s, "base64"));
-  const d = createDecipheriv("aes-256-gcm", encKey(), iv);
-  d.setAuthTag(tag);
-  return Buffer.concat([d.update(enc), d.final()]).toString("utf8");
 }

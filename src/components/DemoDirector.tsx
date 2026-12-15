@@ -20,7 +20,6 @@ interface DemoStep {
   readonly simId?: string;
   readonly params?: Record<string, ParamValue>;
   readonly runTest?: boolean;
-  readonly memoryOn?: boolean;
   readonly mobileTab?: "chat" | "bench";
   readonly chatCallout?: { readonly ask: string; readonly reply: string };
 }
@@ -123,7 +122,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     mobileTab: "chat",
     chatCallout: {
       ask: "Agent, inspect $JUP & check my $50k limit.",
-      reply: "Verified $450k depth & revoked authorities on Solana RPC; matched Walrus rules.",
+      reply: "Verified $450k depth & revoked authorities on Solana RPC; matched your saved rules.",
     },
   },
   {
@@ -207,14 +206,14 @@ const DEMO_STEPS: readonly DemoStep[] = [
     mobileTab: "bench",
   },
   {
-    id: "act2-story-walrus",
+    id: "act2-story-my-checks",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "PHANTOM + WALRUS MEMORY",
+    badge: "PHANTOM + MY CHECKS",
     title: "RULES THAT FOLLOW EVERYWHERE",
-    caption: "Connect your wallet and store safety limits across sessions.",
+    caption: "Connect your wallet; your safety rules are saved with your account.",
     durationMs: 8000,
     kind: "story",
-    storyScene: "walrus_guardian",
+    storyScene: "my_checks",
     editorialImage: "/brand/whatif-logo.jpg",
     simId: "solana_wallet",
   },
@@ -242,17 +241,16 @@ const DEMO_STEPS: readonly DemoStep[] = [
   {
     id: "act2-spot-memory",
     actLabel: "ACT 2 · WHATIF.SOL",
-    badge: "CROSS-SESSION MEMORY",
-    title: "WALRUS MEMORY KILL SWITCH",
-    caption: "Saves your $50k liquidity rule and loads it next session.",
+    badge: "MY CHECKS",
+    title: "SET A RULE ONCE",
+    caption: "Saves your $50k liquidity rule and uses it on every check.",
     durationMs: 11000,
     kind: "spotlight",
-    targetSelector: '[data-tour="memory"]',
-    memoryOn: true,
+    targetSelector: '[data-tour="ledger"]',
     mobileTab: "bench",
     chatCallout: {
       ask: "Remember: never buy pools below $50k depth.",
-      reply: "Saved to Walrus Memory. Every future sheet enforces your limit.",
+      reply: "Saved to My checks. Every future check uses your limit.",
     },
   },
   {
@@ -260,7 +258,7 @@ const DEMO_STEPS: readonly DemoStep[] = [
     actLabel: "EVERYDAY SOLANA SAFETY",
     badge: "TRY IT LIVE",
     title: "WHATIF.SOL",
-    caption: "Try live token search, AI agent checks, Blinks, LPs & Walrus Memory.",
+    caption: "Try live token search, AI agent checks, Blinks, LPs and My checks.",
     durationMs: 15000,
     kind: "story",
     storyScene: "closing",
@@ -338,7 +336,6 @@ type Props = {
   onClose: () => void;
   onSwitchBench?: (simId: string) => void;
   onApplyDials?: (simId: string, params: Record<string, ParamValue>, runTest?: boolean) => void;
-  onToggleMemory?: (on: boolean) => void;
   onSwitchMobileTab?: (tab: "chat" | "bench") => void;
 };
 
@@ -347,7 +344,6 @@ export default function DemoDirector({
   onClose,
   onSwitchBench,
   onApplyDials,
-  onToggleMemory,
   onSwitchMobileTab,
 }: Props) {
   const maskId = useId();
@@ -362,7 +358,6 @@ export default function DemoDirector({
   const callbacksRef = useRef({
     onSwitchBench,
     onApplyDials,
-    onToggleMemory,
     onSwitchMobileTab,
     onClose,
   });
@@ -370,7 +365,6 @@ export default function DemoDirector({
     callbacksRef.current = {
       onSwitchBench,
       onApplyDials,
-      onToggleMemory,
       onSwitchMobileTab,
       onClose,
     };
@@ -393,7 +387,6 @@ export default function DemoDirector({
     if (mode !== "app") return;
     const cb = callbacksRef.current;
     if (currentStep.mobileTab) cb.onSwitchMobileTab?.(currentStep.mobileTab);
-    if (currentStep.memoryOn !== undefined) cb.onToggleMemory?.(currentStep.memoryOn);
     if (currentStep.simId && currentStep.params) {
       cb.onApplyDials?.(currentStep.simId, currentStep.params, Boolean(currentStep.runTest));
     } else if (currentStep.simId && currentStep.runTest) {

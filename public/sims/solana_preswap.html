@@ -112,7 +112,7 @@ Bench.init({
     if (anim && !anim.done && prog >= 1) { anim.done = true; finish(anim.p); }
     const stage = anim && !anim.done ? prog * 5.4 : 99;
 
-    SK.banner(D, "If I buy this token, can I get my money back out?", now);
+    SK.banner(D, "If I buy this token, can I get my money back out?", now, "checking the exits before you walk into a building.");
     const $ = SK.money;
     const slip = R.slippagePct;
     const sell = slip >= 5 || R.liquidityUsd < 10000 ? "bad" : slip >= 1.5 || R.liquidityUsd < 50000 ? "warn" : "good";
@@ -135,12 +135,12 @@ Bench.init({
           : R.sellPressurePct >= 55 ? Math.round(R.sellPressurePct) + "% of trades are sells: people are heading for the exit"
           : "Around " + (R.poolAgeDays < 10 ? R.poolAgeDays.toFixed(1) : Math.round(R.poolAgeDays)) + " days, trades look balanced" },
     ];
-    SK.rows(D, rows, 64, stage);
+    SK.rows(D, rows, SK.TOP, stage);
 
     const bad = rows.filter((r) => r.state === "bad").map((r) => ["can't sell easily", "creator can print coins", "creator can lock you", "whales own it", "too new / people leaving"][rows.indexOf(r)]);
     const done = !anim || anim.done;
     const state = R.passed ? (rows.some((r) => r.state === "warn") ? "warn" : "good") : "bad";
-    const text = !done ? "Checking five things a rug-puller hopes you skip…"
+    const text = !done ? "Checking five things a rug-puller hopes you skip..."
       : R.passed ? "Looks okay: you'd get ~" + $(R.effectiveReceiveUsd) + " of your " + $(R.tradeUsd) + " back and nobody can trap you. Still never risk money you can't lose."
       : "Careful: " + (bad.join(", ") || "too many small warnings stack up") + ". Skip it, or try a much smaller amount.";
     SK.plain(D, text, done ? state : "off", done ? (R.passed ? "LOOKS OK" : "RISKY") : null);

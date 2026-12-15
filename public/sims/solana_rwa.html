@@ -129,10 +129,10 @@ Bench.init({
         : "You'd lose " + R.drawdownPct.toFixed(1) + "%, past your 20% limit. Move more into tokenized stocks, bonds or gold to cushion it.";
       state = ok ? "good" : "bad"; stamp = ok ? "UMBRELLA WORKS" : "STILL SOAKED";
     }
-    SK.banner(D, R.mode === "pay" ? "Can I pay a shop in euros (or naira) using whatever token I hold?" : "Would stocks, bonds or gold on Solana cushion a crypto crash?", now);
-    SK.rows(D, rows, 64, stage);
+    SK.banner(D, R.mode === "pay" ? "Can I pay a shop in euros (or naira) using whatever token I hold?" : "Would stocks, bonds or gold on Solana cushion a crypto crash?", now, R.mode === "pay" ? "an exchange booth that hands the shop dollars." : "an umbrella in case the crypto weather turns.");
+    SK.rows(D, rows, SK.TOP, stage);
     const done = !anim || anim.done;
-    SK.plain(D, done ? text : "Working through it step by step…", done ? state : "off", done ? stamp : null);
+    SK.plain(D, done ? text : "Working through it step by step...", done ? state : "off", done ? stamp : null);
   },
 });
 

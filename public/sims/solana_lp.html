@@ -111,10 +111,10 @@ Bench.init({
     const swing = Math.max(0, cur.holdVal - (cur.lpVal - cur.feesEarned));
     const lead = cur.lpVal - cur.holdVal;
 
-    SK.banner(D, "Do I earn more lending my coins to a trading pool than just keeping them?", now);
+    SK.banner(D, "Do I earn more lending my coins to a trading pool than just keeping them?", now, "renting your coins to a market stall: you earn rent, but prices shift.");
 
     const plainTop = H - 54 - 8;
-    const gx = 58, gyTop = 84, gw = Math.max(190, W * 0.56 - gx), gy = plainTop - 34, gh = Math.max(90, gy - gyTop);
+    const gx = 58, gyTop = SK.TOP + 20, gw = Math.max(190, W * 0.56 - gx), gy = plainTop - 34, gh = Math.max(90, gy - gyTop);
     const all = R.series.flatMap((pt) => [pt.holdVal, pt.lpVal]);
     const minV = Math.min(...all) * 0.94, maxV = Math.max(...all, R.depositUsd) * 1.06, spanV = Math.max(1, maxV - minV);
     const X = (d) => gx + (d / R.days) * gw, Y = (v) => gy - ((v - minV) / spanV) * gh;
@@ -156,7 +156,7 @@ Bench.init({
     const text = R.passed
       ? "Fees (+" + $(R.feesFinal) + ") beat the price-swing cost, so the stall ends " + $(Math.abs(R.diffUsd)) + " ahead of just holding."
       : "The price moved " + R.priceMovePct + "%, so the stall lost " + $(swing) + " to swings but only earned " + $(R.feesFinal) + " in fees. Holding wins by " + $(Math.abs(R.diffUsd)) + ".";
-    SK.plain(D, done ? text : "Playing out " + R.days + " days of trading…", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "STALL WINS" : "POCKET WINS") : null);
+    SK.plain(D, done ? text : "Playing out " + R.days + " days of trading...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "STALL WINS" : "POCKET WINS") : null);
   },
 });
 

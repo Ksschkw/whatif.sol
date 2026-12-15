@@ -116,10 +116,10 @@ Bench.init({
     const total = segs.reduce((s, g) => s + lerp(g.a, g.b), 0);
     const below = total < R.targetFloorUsd;
 
-    SK.banner(D, "If the market " + (R.solShockPct >= 0 ? "rallies" : "crashes") + ", where does my wallet end up?", now);
+    SK.banner(D, "If the market " + (R.solShockPct >= 0 ? "rallies" : "crashes") + ", where does my wallet end up?", now, "a weather forecast for your money: dollar coins are the roof.");
 
     // weather panel
-    const wx = 14, ww = Math.min(170, W * 0.34), top = 70, plainTop = H - 54 - 8;
+    const wx = 14, ww = Math.min(170, W * 0.34), top = SK.TOP, plainTop = H - 54 - 8;
     const sev = Math.abs(R.solShockPct);
     const icon = R.solShockPct >= 15 ? "sun" : R.solShockPct <= -30 ? "cloud-bolt" : R.solShockPct <= -8 ? "cloud-rain" : "cloud";
     D.icon(icon, wx + ww / 2, top + 36, 44 + Math.min(20, sev / 4), { color: R.solShockPct >= 0 ? C.amber : C.ink2 });
@@ -156,7 +156,7 @@ Bench.init({
     const text = R.passed
       ? "Even after " + (R.solShockPct < 0 ? "the drop" : "this move") + " you'd hold ~" + $(R.finalUsd) + ", above your " + $(R.targetFloorUsd) + " floor" + (R.stableStart > 0 ? ". The steady dollar coins cushion the fall." : ".")
       : "Ouch: ~" + $(R.finalUsd) + ", " + $(R.targetFloorUsd - R.finalUsd) + " below your floor. The " + altShare + "% in wild long-tail coins hurts most; add dollar coins to soften it.";
-    SK.plain(D, done ? text : "Running the storm…", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "FLOOR HELD" : "BELOW FLOOR") : null);
+    SK.plain(D, done ? text : "Running the storm...", done ? (R.passed ? "good" : "bad") : "off", done ? (R.passed ? "FLOOR HELD" : "BELOW FLOOR") : null);
   },
 });
 

@@ -22,7 +22,7 @@
     const max = o.maxLines || lines.length;
     lines.slice(0, max).forEach((ln, i) => {
       let s = ln;
-      if (i === max - 1 && lines.length > max) s = ln.replace(/\s*\S*$/, "") + "…";
+      if (i === max - 1 && lines.length > max) s = ln.replace(/\s*\S*$/, "") + "\u2026";
       D.text(s, x, y + i * lh, { size, color: o.color, align: o.align });
     });
     return y + Math.min(lines.length, max) * lh;
@@ -33,14 +33,20 @@
     wrap,
 
     /** Top strip: a little guide waves and asks the one question this bench answers. */
-    banner(D, question, t) {
+    banner(D, question, t, analogy) {
       const { C, W } = D;
-      D.person(26, 50, 38, { pose: "wave", t, color: C.navy });
+      const h = analogy ? 52 : 40;
+      D.person(26, 12 + h - 2, 38, { pose: "wave", t, color: C.navy });
       const bx = 52, bw = W - bx - 14;
-      D.rect(bx, 12, bw, 40, { seed: 5, color: C.ink3, fill: C.fill, fillAlpha: 0.7 });
+      D.rect(bx, 12, bw, h, { seed: 5, color: C.ink3, fill: C.fill, fillAlpha: 0.7 });
       D.text("THE QUESTION", bx + 10, 25, { size: 9.5, mono: true, color: C.ink3 });
-      D.text(question, bx + 10, 44, { size: 14, maxW: bw - 20, color: C.ink });
+      D.text(question, bx + 10, 42, { size: 14, maxW: bw - 20, color: C.ink });
+      if (analogy) D.text("Think of it like " + analogy, bx + 10, 57, { size: 10.5, maxW: bw - 20, color: C.ink2 });
+      return 12 + h;
     },
+
+    /** Where the content below the banner starts. Keep every bench on the same rhythm. */
+    TOP: 74,
 
     /** A traffic-light dot. */
     light(D, x, y, state, r = 9) {
@@ -63,7 +69,7 @@
       const tx = x + 50, tw = w - 50 - 40;
       D.text(o.q, tx, y + 19, { size: 13.5, maxW: tw - (o.tag ? 0 : 0), color: C.ink });
       if (o.tag) D.text(o.tag, x + w - 40, y + 14, { size: 9, mono: true, align: "right", color: C.ink3, maxW: 110 });
-      D.text(on ? o.a : "waiting to be checked…", tx, y + h - 11, { size: 12, maxW: tw, color: on ? col : C.ink3 });
+      D.text(on ? o.a : "waiting to be checked...", tx, y + h - 11, { size: 12, maxW: tw, color: on ? col : C.ink3 });
       SK.light(D, x + w - 22, y + h / 2 + 2, on ? o.state : "off");
     },
 
